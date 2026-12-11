@@ -17,6 +17,7 @@
       </div>
       <div class="top-meta">
         <span class="online-pill" id="online-pill"><span id="online-count">0</span> online</span>
+        <button type="button" class="ghost-btn" id="theme-btn" title="Switch color theme">Theme: Auto</button>
         <button type="button" class="ghost-btn" id="sound-btn" aria-pressed="true" title="Toggle notification sound">Sound: On</button>
       </div>
     </header>
@@ -33,6 +34,13 @@
       <p class="subtitle">
         Get paired 1-on-1 with another film lover somewhere in the world. Debate hot takes, blind-rank classics, or guess the film. Not feeling it? Skip to the next seat.
       </p>
+
+      <div class="feature-pills" aria-label="Included games">
+        <span class="feature-pill">🎬 Hot Takes</span>
+        <span class="feature-pill">🍿 Movie Trivia</span>
+        <span class="feature-pill">🎞️ Blind Ranking</span>
+        <span class="feature-pill">🔍 Guess the Film</span>
+      </div>
 
       <div class="controls-card">
         <div class="control-label">Pick a cinema mood</div>
@@ -82,10 +90,10 @@
       </div>
 
       <div class="games-drawer" id="games-drawer" hidden>
-        <button type="button" class="game-choice" data-game="hottake">Hot Takes</button>
-        <button type="button" class="game-choice" data-game="trivia">Movie Trivia</button>
-        <button type="button" class="game-choice" data-game="rank">Blind Ranking</button>
-        <button type="button" class="game-choice" data-game="guess">Guess the Film</button>
+        <button type="button" class="game-choice" data-game="hottake">🎬 Hot Takes</button>
+        <button type="button" class="game-choice" data-game="trivia">🍿 Movie Trivia</button>
+        <button type="button" class="game-choice" data-game="rank">🎞️ Blind Ranking</button>
+        <button type="button" class="game-choice" data-game="guess">🔍 Guess the Film</button>
       </div>
 
       <div class="chat-scroll" id="chat-scroll">
@@ -101,17 +109,44 @@
         <div class="messages-list" id="messages-list" aria-live="polite"></div>
       </div>
 
-      <form class="composer" id="composer">
-        <button type="button" class="skip-btn" id="skip-btn">Skip</button>
-        <textarea
-          id="msg-input"
-          rows="1"
-          maxlength="1000"
-          placeholder="Finding a cinephile..."
-          disabled
-        ></textarea>
-        <button type="submit" class="send-btn" id="send-btn" disabled>Send</button>
-      </form>
+      <div class="composer-wrap">
+        <div class="emoji-picker" id="emoji-picker" role="dialog" aria-label="Emoji picker" hidden>
+          <div class="emoji-search-row">
+            <input
+              type="search"
+              id="emoji-search"
+              class="emoji-search"
+              placeholder="Search emoji (e.g. film, popcorn, cry, fire)…"
+              autocomplete="off"
+            />
+          </div>
+          <div class="emoji-tabs" id="emoji-tabs" role="tablist"></div>
+          <div class="emoji-grid" id="emoji-grid"></div>
+        </div>
+
+        <form class="composer" id="composer">
+          <button type="button" class="skip-btn" id="skip-btn">Skip</button>
+          <textarea
+            id="msg-input"
+            rows="1"
+            maxlength="1000"
+            placeholder="Finding a cinephile..."
+            disabled
+          ></textarea>
+          <button
+            type="button"
+            class="emoji-btn"
+            id="emoji-btn"
+            aria-label="Open emoji picker"
+            aria-expanded="false"
+            title="Insert emoji"
+            disabled
+          >
+            <span aria-hidden="true">😊</span>
+          </button>
+          <button type="submit" class="send-btn" id="send-btn" disabled>Send</button>
+        </form>
+      </div>
     </section>
   </div>
 

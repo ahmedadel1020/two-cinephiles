@@ -7,10 +7,113 @@ const MOOD_LABELS = {
   new: 'New Releases',
 };
 
+const EMOJI_CATEGORIES = [
+  {
+    id: 'recent',
+    label: '🕘',
+    title: 'Recent',
+    items: [],
+  },
+  {
+    id: 'cinema',
+    label: '🎬',
+    title: 'Cinema',
+    items: [
+      ['🎬', 'clapper movie film'],
+      ['🍿', 'popcorn cinema snack'],
+      ['🎥', 'camera movie'],
+      ['🎞️', 'film frames strip'],
+      ['📽️', 'projector movie'],
+      ['🎭', 'theater drama masks'],
+      ['🎟️', 'ticket admission'],
+      ['🎫', 'ticket'],
+      ['⭐', 'star rating'],
+      ['🌟', 'glowing star'],
+      ['🏆', 'trophy oscar award'],
+      ['🥇', 'gold medal first'],
+      ['📺', 'tv screen'],
+      ['🎧', 'headphones soundtrack score'],
+      ['🎼', 'music score'],
+      ['🕯️', 'candle horror gothic'],
+      ['🔪', 'knife slasher thriller'],
+      ['👻', 'ghost horror'],
+      ['🛸', 'ufo scifi alien'],
+      ['🚀', 'rocket space scifi'],
+      ['🕵️', 'detective noir mystery'],
+      ['💔', 'broken heart tragedy'],
+      ['🥀', 'wilted flower romance drama'],
+      ['🎨', 'art cinematography'],
+    ],
+  },
+  {
+    id: 'smileys',
+    label: '😀',
+    title: 'Smileys',
+    items: [
+      ['😀', 'grinning happy'],
+      ['😂', 'laughing tears joy'],
+      ['🤣', 'rofl laughing'],
+      ['😊', 'smiling blush'],
+      ['😍', 'heart eyes love'],
+      ['🤩', 'star struck amazed'],
+      ['😎', 'cool sunglasses'],
+      ['🤔', 'thinking hmm'],
+      ['🤨', 'raised eyebrow'],
+      ['😏', 'smirk'],
+      ['😮', 'open mouth surprised'],
+      ['🤯', 'mind blown shocked'],
+      ['😱', 'scream scared horror'],
+      ['😳', 'flushed'],
+      ['🥺', 'pleading puppy eyes'],
+      ['😭', 'crying sobbing sad'],
+      ['😢', 'cry tear'],
+      ['😤', 'angry huff'],
+      ['🙄', 'eye roll'],
+      ['😴', 'sleeping bored'],
+      ['🤢', 'nauseated gross'],
+      ['💀', 'skull dead'],
+      ['🫠', 'melting'],
+      ['🫡', 'salute respect'],
+    ],
+  },
+  {
+    id: 'reactions',
+    label: '👏',
+    title: 'Reactions',
+    items: [
+      ['👏', 'clap applause standing ovation'],
+      ['🙌', 'raising hands'],
+      ['👍', 'thumbs up agree'],
+      ['👎', 'thumbs down disagree'],
+      ['🔥', 'fire peak masterpiece'],
+      ['💯', '100 agree'],
+      ['❤️', 'red heart love'],
+      ['🖤', 'black heart'],
+      ['👀', 'eyes watching'],
+      ['🙏', 'pray please thanks'],
+      ['🤝', 'handshake deal'],
+      ['✌️', 'peace'],
+      ['🤞', 'crossed fingers'],
+      ['🤌', 'italian hand perfection'],
+      ['🫶', 'heart hands'],
+      ['⚡', 'lightning'],
+      ['💥', 'boom explosion action'],
+      ['❄️', 'cold'],
+      ['🚩', 'red flag'],
+      ['✅', 'check yes'],
+      ['❌', 'cross no'],
+      ['❓', 'question'],
+      ['❗', 'exclamation'],
+      ['💬', 'speech bubble'],
+    ],
+  },
+];
+
 const appEl = document.getElementById('app');
 const homeView = document.getElementById('home-view');
 const chatView = document.getElementById('chat-view');
 const onlineCountEl = document.getElementById('online-count');
+const themeBtn = document.getElementById('theme-btn');
 const soundBtn = document.getElementById('sound-btn');
 const moodGrid = document.getElementById('mood-grid');
 const spoilerToggle = document.getElementById('spoiler-toggle');
@@ -31,13 +134,28 @@ const gameSlot = document.getElementById('game-slot');
 const messagesList = document.getElementById('messages-list');
 const composer = document.getElementById('composer');
 const msgInput = document.getElementById('msg-input');
+const emojiBtn = document.getElementById('emoji-btn');
+const emojiPicker = document.getElementById('emoji-picker');
+const emojiSearch = document.getElementById('emoji-search');
+const emojiTabs = document.getElementById('emoji-tabs');
+const emojiGrid = document.getElementById('emoji-grid');
 const sendBtn = document.getElementById('send-btn');
 const skipBtn = document.getElementById('skip-btn');
 
 let selectedMood = localStorage.getItem('tc_mood') || 'any';
 let spoilerFree = localStorage.getItem('tc_spoiler_free') !== 'false';
 let soundEnabled = localStorage.getItem('tc_sound') !== 'false';
+let themeMode = localStorage.getItem('tc_theme') || 'auto';
 let browserId = localStorage.getItem('tc_browser_id') || '';
+let recentEmojis = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('tc_recent_emoji') || '[]');
+    return Array.isArray(raw) ? raw.slice(0, 16) : [];
+  } catch {
+    return [];
+  }
+})();
+let activeEmojiTab = recentEmojis.length > 0 ? 'recent' : 'cinema';
 let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 800;
@@ -49,6 +167,24 @@ function syncViewportHeight() {
 syncViewportHeight();
 window.addEventListener('resize', syncViewportHeight);
 window.visualViewport?.addEventListener('resize', syncViewportHeight);
+
+function applyTheme() {
+  if (themeMode === 'dark' || themeMode === 'light') {
+    document.documentElement.dataset.theme = themeMode;
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+  const labels = { auto: 'Theme: Auto', dark: 'Theme: Dark', light: 'Theme: Light' };
+  themeBtn.textContent = labels[themeMode] || 'Theme: Auto';
+}
+applyTheme();
+
+themeBtn.addEventListener('click', () => {
+  const order = ['auto', 'dark', 'light'];
+  themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
+  localStorage.setItem('tc_theme', themeMode);
+  applyTheme();
+});
 
 function playChime(freq = 660) {
   if (!soundEnabled) return;
@@ -118,11 +254,18 @@ function showView(view, state) {
   appEl.dataset.state = state;
   homeView.hidden = view !== 'home';
   chatView.hidden = view !== 'chat';
+  if (view !== 'chat') closeEmojiPicker();
 }
 
 function scrollToBottom() {
   chatScroll.scrollTop = chatScroll.scrollHeight;
 }
+
+function autoResizeInput() {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = `${Math.min(msgInput.scrollHeight, 120)}px`;
+}
+msgInput.addEventListener('input', autoResizeInput);
 
 function appendMessage(line) {
   const row = document.createElement('div');
@@ -157,9 +300,120 @@ function setStatus(text, showWiden = false) {
 function setComposerEnabled(enabled, placeholder) {
   msgInput.disabled = !enabled;
   sendBtn.disabled = !enabled;
+  emojiBtn.disabled = !enabled;
   msgInput.placeholder = placeholder;
-  if (enabled) msgInput.focus();
+  if (!enabled) {
+    closeEmojiPicker();
+  } else {
+    msgInput.focus();
+  }
 }
+
+/* EMOJI PICKER */
+function renderEmojiPicker() {
+  emojiTabs.replaceChildren();
+  for (const cat of EMOJI_CATEGORIES) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = `emoji-tab${cat.id === activeEmojiTab ? ' active' : ''}`;
+    tab.textContent = cat.label;
+    tab.title = cat.title;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(cat.id === activeEmojiTab));
+    tab.addEventListener('click', () => {
+      activeEmojiTab = cat.id;
+      emojiSearch.value = '';
+      renderEmojiPicker();
+    });
+    emojiTabs.appendChild(tab);
+  }
+
+  const query = emojiSearch.value.trim().toLowerCase();
+  let list = [];
+  if (query) {
+    for (const cat of EMOJI_CATEGORIES) {
+      if (cat.id === 'recent') continue;
+      for (const [char, keywords] of cat.items) {
+        if (keywords.includes(query)) list.push(char);
+      }
+    }
+  } else if (activeEmojiTab === 'recent') {
+    list = recentEmojis;
+  } else {
+    const found = EMOJI_CATEGORIES.find((c) => c.id === activeEmojiTab);
+    list = found ? found.items.map(([char]) => char) : [];
+  }
+
+  emojiGrid.replaceChildren();
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'emoji-empty';
+    empty.textContent = query
+      ? 'No matching emoji.'
+      : 'No recent emoji yet — pick one from Cinema or Smileys!';
+    emojiGrid.appendChild(empty);
+    return;
+  }
+
+  for (const char of list) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'emoji-item';
+    item.textContent = char;
+    item.addEventListener('click', () => insertEmoji(char));
+    emojiGrid.appendChild(item);
+  }
+}
+
+function insertEmoji(char) {
+  if (msgInput.disabled) return;
+  const start = msgInput.selectionStart ?? msgInput.value.length;
+  const end = msgInput.selectionEnd ?? msgInput.value.length;
+  const next = msgInput.value.slice(0, start) + char + msgInput.value.slice(end);
+  if (next.length <= 1000) {
+    msgInput.value = next;
+    const cursor = start + char.length;
+    msgInput.setSelectionRange(cursor, cursor);
+    autoResizeInput();
+  }
+  recentEmojis = [char, ...recentEmojis.filter((x) => x !== char)].slice(0, 16);
+  localStorage.setItem('tc_recent_emoji', JSON.stringify(recentEmojis));
+  msgInput.focus();
+}
+
+function openEmojiPicker() {
+  if (emojiBtn.disabled) return;
+  emojiPicker.hidden = false;
+  emojiBtn.setAttribute('aria-expanded', 'true');
+  renderEmojiPicker();
+  emojiSearch.focus();
+}
+
+function closeEmojiPicker() {
+  emojiPicker.hidden = true;
+  emojiBtn.setAttribute('aria-expanded', 'false');
+}
+
+emojiBtn.addEventListener('click', () => {
+  if (emojiPicker.hidden) openEmojiPicker();
+  else closeEmojiPicker();
+});
+
+emojiSearch.addEventListener('input', renderEmojiPicker);
+
+document.addEventListener('click', (e) => {
+  if (emojiPicker.hidden) return;
+  if (!emojiPicker.contains(e.target) && !emojiBtn.contains(e.target)) {
+    closeEmojiPicker();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !emojiPicker.hidden) {
+    closeEmojiPicker();
+    msgInput.focus();
+  }
+});
 
 function renderGame(game) {
   gameSlot.replaceChildren();
@@ -172,19 +426,30 @@ function renderGame(game) {
   eyebrow.className = 'card-eyebrow';
   const titleSpan = document.createElement('span');
   const labels = {
-    hottake: 'Hot Take',
-    trivia: 'Movie Trivia',
-    rank: 'Blind Ranking',
-    guess: 'Guess the Film',
+    hottake: '🎬 Hot Take',
+    trivia: '🍿 Movie Trivia',
+    rank: '🎞️ Blind Ranking',
+    guess: '🔍 Guess the Film',
   };
   titleSpan.textContent = labels[game.kind] || 'Game';
+
+  const eyebrowActions = document.createElement('div');
+  eyebrowActions.className = 'eyebrow-actions';
 
   const newBtn = document.createElement('button');
   newBtn.type = 'button';
   newBtn.className = 'link-btn';
   newBtn.textContent = 'New round';
   newBtn.addEventListener('click', () => sendWs({ type: 'game_start', kind: game.kind }));
-  eyebrow.append(titleSpan, newBtn);
+
+  const hideBtn = document.createElement('button');
+  hideBtn.type = 'button';
+  hideBtn.className = 'link-btn muted-link';
+  hideBtn.textContent = 'Hide';
+  hideBtn.addEventListener('click', () => gameSlot.replaceChildren());
+
+  eyebrowActions.append(newBtn, hideBtn);
+  eyebrow.append(titleSpan, eyebrowActions);
   card.appendChild(eyebrow);
 
   if (game.kind === 'hottake') {
@@ -260,7 +525,7 @@ function renderGame(game) {
   } else if (game.kind === 'rank') {
     const h = document.createElement('h3');
     h.textContent = game.completed
-      ? 'Final Rankings (You vs Stranger)'
+      ? 'Final Rankings'
       : `Round ${game.round}/${game.totalRounds}: Place "${game.currentItem}"`;
     card.appendChild(h);
 
@@ -268,7 +533,20 @@ function renderGame(game) {
       const cmp = document.createElement('div');
       cmp.className = 'rank-compare';
       const colYou = document.createElement('div');
+      colYou.className = 'rank-col';
       const colStr = document.createElement('div');
+      colStr.className = 'rank-col';
+
+      const hYou = document.createElement('div');
+      hYou.className = 'rank-col-title';
+      hYou.textContent = 'You';
+      colYou.appendChild(hYou);
+
+      const hStr = document.createElement('div');
+      hStr.className = 'rank-col-title';
+      hStr.textContent = 'Stranger';
+      colStr.appendChild(hStr);
+
       game.myBoard.forEach((item, i) => {
         const s1 = document.createElement('div');
         s1.className = 'rank-slot';
@@ -302,12 +580,15 @@ function renderGame(game) {
     h.textContent = game.answer ? `Answer: ${game.answer}` : 'Guess the Film';
     card.appendChild(h);
 
+    const cluesStack = document.createElement('div');
+    cluesStack.className = 'clues-stack';
     for (const clue of game.clues) {
       const p = document.createElement('div');
       p.className = 'rank-slot';
       p.textContent = clue;
-      card.appendChild(p);
+      cluesStack.appendChild(p);
     }
+    card.appendChild(cluesStack);
 
     if (!game.answer) {
       const form = document.createElement('form');
@@ -533,6 +814,8 @@ composer.addEventListener('submit', (e) => {
   if (!text) return;
   sendWs({ type: 'chat', text });
   msgInput.value = '';
+  autoResizeInput();
+  closeEmojiPicker();
 });
 
 msgInput.addEventListener('keydown', (e) => {
