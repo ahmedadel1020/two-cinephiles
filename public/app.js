@@ -195,12 +195,22 @@ let wsKeepAliveTimer = null;
 
 /* VIEWPORT HEIGHT */
 function syncViewportHeight() {
-  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-  document.documentElement.style.setProperty('--h', `${h}px`);
+  const vv = window.visualViewport;
+  if (vv) {
+    document.documentElement.style.setProperty('--h', `${vv.height}px`);
+    document.documentElement.style.setProperty('--top', `${vv.offsetTop}px`);
+  } else {
+    document.documentElement.style.setProperty('--h', `${window.innerHeight}px`);
+    document.documentElement.style.setProperty('--top', '0px');
+  }
+  if (appEl.dataset.view === 'chat') {
+    scrollToBottom();
+  }
   drawWire();
 }
 window.addEventListener('resize', syncViewportHeight);
 window.visualViewport?.addEventListener('resize', syncViewportHeight);
+window.visualViewport?.addEventListener('scroll', syncViewportHeight);
 
 function getCssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -519,11 +529,13 @@ spoilerToggle.addEventListener('click', () => {
 function showView(view, state) {
   appEl.dataset.view = view;
   appEl.dataset.state = state;
+  document.documentElement.classList.toggle('chat-open', view === 'chat');
   if (view !== 'chat') {
     closePicker();
     playStrip.hidden = true;
     playOpenBtn.setAttribute('aria-expanded', 'false');
   }
+  syncViewportHeight();
   requestAnimationFrame(drawWire);
 }
 
@@ -602,7 +614,7 @@ function setComposerEnabled(enabled, placeholder) {
   textInput.placeholder = placeholder;
   if (!enabled) {
     closePicker();
-  } else {
+  } else if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     textInput.focus();
   }
 }

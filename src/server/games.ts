@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { GameActionPayload, GameKind, PublicGameView } from '../shared/types.js';
-import { GUESS_BANK, HOT_TAKES, RANK_DECKS, TRIVIA_BANK, pickRandom, shuffle } from './filmData.js';
+import { GUESS_BANK, HOT_TAKES, TRIVIA_BANK, pickRandom, pickRankDeck } from './filmData.js';
 
 export type PlayerSlot = 0 | 1;
 
@@ -63,7 +63,7 @@ export function createGameState(kind: GameKind): RoomGameState {
       };
     }
     case 'rank': {
-      const deck = shuffle(pickRandom(RANK_DECKS));
+      const deck = pickRankDeck();
       return {
         kind: 'rank',
         id,

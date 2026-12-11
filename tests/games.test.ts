@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RANK_DECKS, RANK_MOVIE_POOL, pickRankDeck } from '../src/server/filmData.js';
 import { applyGameAction, createGameState, normalizeTitle, toPublicGameView } from '../src/server/games.js';
 
 describe('cinephile games engine', () => {
@@ -90,6 +91,16 @@ describe('cinephile games engine', () => {
       expect(view0.solvedBy).toBe('stranger');
       expect(view1.solvedBy).toBe('you');
       expect(view0.answer).toBe(state.title);
+    }
+  });
+
+  it('provides at least 20 blind ranking decks and always draws 5 unique items', () => {
+    expect(RANK_DECKS.length).toBeGreaterThanOrEqual(20);
+    expect(RANK_MOVIE_POOL.length).toBeGreaterThanOrEqual(40);
+    for (let i = 0; i < 20; i++) {
+      const deck = pickRankDeck();
+      expect(deck).toHaveLength(5);
+      expect(new Set(deck).size).toBe(5);
     }
   });
 });

@@ -72,6 +72,13 @@ svg {
   stroke-linejoin: round;
 }
 
+html.chat-open,
+html.chat-open body {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
 #app {
   position: relative;
   margin: 0 auto;
@@ -84,7 +91,12 @@ svg {
 }
 
 #app[data-view="chat"] {
-  height: var(--h);
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--top, 0px);
+  height: var(--h, 100dvh);
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -674,7 +686,7 @@ header {
   border-radius: 19px;
   border: 1.5px solid var(--line);
   background: var(--card);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 /* GAMES STRIP */
