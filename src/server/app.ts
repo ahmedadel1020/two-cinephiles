@@ -61,10 +61,14 @@ function getClientCountry(req: http.IncomingMessage): string {
   if (typeof cfCountry === 'string' && /^[A-Z]{2}$/.test(cfCountry)) {
     return cfCountry;
   }
+  const vercelCountry = req.headers['x-vercel-ip-country'];
+  if (typeof vercelCountry === 'string' && /^[A-Z]{2}$/.test(vercelCountry)) {
+    return vercelCountry;
+  }
   return 'FILM';
 }
 
-export async function createAppServer(config: ServerConfig = {}) {
+export function createAppServer(config: ServerConfig = {}) {
   const dirname = path.dirname(fileURLToPath(import.meta.url));
   const publicDir = config.publicDir ?? path.resolve(dirname, '../../public');
   const trustProxy = config.trustProxy ?? process.env.TRUST_PROXY === '1';
@@ -107,11 +111,12 @@ export async function createAppServer(config: ServerConfig = {}) {
   const httpServer = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const pathname = url.pathname;
+    const routeParam = url.searchParams.get('route');
 
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
 
-    if (pathname === '/health') {
+    if (pathname === '/health' || routeParam === 'health') {
       const mem = process.memoryUsage();
       const metrics = matchmaker.getMetrics();
       res.writeHead(200, {
@@ -130,7 +135,7 @@ export async function createAppServer(config: ServerConfig = {}) {
       return;
     }
 
-    if (pathname === '/online') {
+    if (pathname === '/online' || routeParam === 'online') {
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -144,7 +149,7 @@ export async function createAppServer(config: ServerConfig = {}) {
       return;
     }
 
-    if (pathname === '/metrics') {
+    if (pathname === '/metrics' || routeParam === 'metrics') {
       const stats = await store.getStats();
       const mem = process.memoryUsage();
       res.writeHead(200, {
@@ -198,7 +203,7 @@ export async function createAppServer(config: ServerConfig = {}) {
 
   httpServer.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (url.pathname !== '/ws') {
+    if (url.pathname !== '/ws' && url.pathname !== '/api/ws') {
       socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
       socket.destroy();
       return;

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "fluid": true,
+  "regions": ["fra1"],
+  "functions": {
+    "api/ws.ts": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/ws", "destination": "/api/ws" },
+    { "source": "/health", "destination": "/api/ws?route=health" },
+    { "source": "/online", "destination": "/api/ws?route=online" },
+    { "source": "/metrics", "destination": "/api/ws?route=metrics" }
+  ]
+}
