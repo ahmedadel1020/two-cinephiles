@@ -4,7 +4,7 @@ app = 'two-cinephiles'
 primary_region = 'fra'
 
 [build]
-  dockerfile = 'Dockerfile'
+  dockerfile = 'Dockerfile.production'
 
 [env]
   PORT = '3000'

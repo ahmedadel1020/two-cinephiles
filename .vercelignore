@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+tests
+scripts
+Dockerfile
+.dockerignore
+fly.toml
+render.yaml
+ARCHITECTURE.md
+.env
+.env.*

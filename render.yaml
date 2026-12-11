@@ -2,6 +2,7 @@ services:
   - type: web
     name: two-cinephiles
     runtime: docker
+    dockerfilePath: ./Dockerfile.production
     plan: free
     healthCheckPath: /health
     envVars:
