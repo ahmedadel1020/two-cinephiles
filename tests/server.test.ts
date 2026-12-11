@@ -287,4 +287,41 @@ describe('two cinephiles WebSocket server', () => {
       await appB.close();
     }
   });
+
+  it('uses x-forwarded-for when RENDER=true so reverse-proxied users do not hit shared IP cap', async () => {
+    const prevRender = process.env.RENDER;
+    process.env.RENDER = 'true';
+    try {
+      activeApp = createAppServer({
+        port: 0,
+        maxConnsPerIp: 1,
+        onlineBroadcastIntervalMs: 0,
+        heartbeatIntervalMs: 0,
+      });
+      const { port } = await activeApp.start();
+      const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+      const connectWithIp = async (id: string, ip: string) => {
+        const ws = new WebSocket(`${wsUrl}?id=${id}`, {
+          headers: { 'x-forwarded-for': ip },
+        });
+        await new Promise<void>((resolve, reject) => {
+          ws.once('open', () => resolve());
+          ws.once('error', reject);
+        });
+        return ws;
+      };
+
+      const w1 = await connectWithIp('proxy-u1-1111', '203.0.113.10');
+      const w2 = await connectWithIp('proxy-u2-2222', '203.0.113.11');
+      expect(w1.readyState).toBe(WebSocket.OPEN);
+      expect(w2.readyState).toBe(WebSocket.OPEN);
+
+      w1.close();
+      w2.close();
+    } finally {
+      if (prevRender === undefined) delete process.env.RENDER;
+      else process.env.RENDER = prevRender;
+    }
+  });
 });

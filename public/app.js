@@ -181,6 +181,7 @@ let activeEmojiTab = recentEmojis.length > 0 ? 'recent' : 'cinema';
 let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 800;
+let wsKeepAliveTimer = null;
 
 /* VIEWPORT HEIGHT */
 function syncViewportHeight() {
@@ -921,9 +922,28 @@ function sendWs(payload) {
 }
 
 function updateOnlineCounts(n) {
-  const formatted = Number(n).toLocaleString();
+  const num = Number(n);
+  if (!Number.isFinite(num) || num < 0) return;
+  const formatted = num.toLocaleString();
   onlineCountEl.textContent = formatted;
   globeOnlineEl.textContent = formatted;
+}
+
+async function refreshOnlineCount() {
+  try {
+    const res = await fetch('/online', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data.o === 'number') {
+      updateOnlineCounts(data.o);
+    }
+    if (typeof data.me === 'string' && data.me && data.me !== 'FILM') {
+      youCodeEl.textContent = data.me;
+      youLabelEl.textContent = `You (${data.me})`;
+    }
+  } catch {
+    // Ignore transient network errors during wake-up
+  }
 }
 
 function connectSocket(onOpenJoin = false) {
@@ -940,6 +960,10 @@ function connectSocket(onOpenJoin = false) {
 
   socket.addEventListener('open', () => {
     reconnectDelay = 800;
+    if (wsKeepAliveTimer) clearInterval(wsKeepAliveTimer);
+    wsKeepAliveTimer = setInterval(() => {
+      sendWs({ type: 'ping' });
+    }, 25_000);
     if (onOpenJoin) {
       sendWs({ type: 'join', mood: selectedMood, spoilerFree });
     }
@@ -1054,6 +1078,13 @@ function connectSocket(onOpenJoin = false) {
 
   socket.addEventListener('close', () => {
     socket = null;
+    if (wsKeepAliveTimer) {
+      clearInterval(wsKeepAliveTimer);
+      wsKeepAliveTimer = null;
+    }
+    if (appEl.dataset.view === 'home') {
+      void refreshOnlineCount();
+    }
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
       const stillWaiting = appEl.dataset.view === 'chat' && appEl.dataset.state === 'wait';
@@ -1063,7 +1094,13 @@ function connectSocket(onOpenJoin = false) {
   });
 }
 
-// Initial connect + draw wire
+// Initial HTTP fallback + passive WS connect + draw wire
+void refreshOnlineCount();
+setInterval(() => {
+  if (appEl.dataset.view === 'home') {
+    void refreshOnlineCount();
+  }
+}, 15_000);
 connectSocket(false);
 requestAnimationFrame(drawWire);
 

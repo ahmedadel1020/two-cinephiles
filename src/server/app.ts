@@ -48,6 +48,8 @@ function getClientIp(req: http.IncomingMessage, trustProxy: boolean): string {
   if (trustProxy) {
     const cfIp = req.headers['cf-connecting-ip'];
     if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+    const trueClientIp = req.headers['true-client-ip'];
+    if (typeof trueClientIp === 'string' && trueClientIp.trim()) return trueClientIp.trim();
     const flyIp = req.headers['fly-client-ip'];
     if (typeof flyIp === 'string' && flyIp.trim()) return flyIp.trim();
     const xff = req.headers['x-forwarded-for'];
@@ -73,9 +75,15 @@ function getClientCountry(req: http.IncomingMessage): string {
 export function createAppServer(config: ServerConfig = {}) {
   const dirname = path.dirname(fileURLToPath(import.meta.url));
   const publicDir = config.publicDir ?? path.resolve(dirname, '../../public');
-  const trustProxy = config.trustProxy ?? process.env.TRUST_PROXY === '1';
+  const trustProxy =
+    config.trustProxy ??
+    (process.env.TRUST_PROXY === '0'
+      ? false
+      : process.env.TRUST_PROXY === '1' ||
+        process.env.RENDER === 'true' ||
+        Boolean(process.env.FLY_APP_NAME));
   const ipHashSecret = config.ipHashSecret ?? process.env.IP_HASH_SECRET ?? 'dev-ephemeral-secret';
-  const maxConnsPerIp = config.maxConnsPerIp ?? Number(process.env.MAX_CONNS_PER_IP ?? 6);
+  const maxConnsPerIp = config.maxConnsPerIp ?? Number(process.env.MAX_CONNS_PER_IP ?? 25);
   const maxGlobalConns = config.maxGlobalConns ?? Number(process.env.MAX_GLOBAL_CONNECTIONS ?? 10_000);
   const heartbeatIntervalMs = config.heartbeatIntervalMs ?? 25_000;
 
