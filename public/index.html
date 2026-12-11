@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/styles.css?v=5" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
@@ -42,6 +42,7 @@
       <canvas id="wire-canvas" aria-hidden="true"></canvas>
       <div class="end you">
         <span class="disc" id="you-disc">
+          <img class="disc-flag" id="you-flag" alt="" hidden />
           <span class="disc-code" id="you-code">YOU</span>
         </span>
         <span class="line">
@@ -57,6 +58,7 @@
       </div>
       <div class="end them">
         <span class="disc" id="them-disc">
+          <img class="disc-flag" id="them-flag" alt="" hidden />
           <span class="disc-code" id="them-code"></span>
         </span>
         <span class="line">
@@ -194,6 +196,6 @@
     </form>
   </div>
 
-  <script type="module" src="/app.js?v=4"></script>
+  <script type="module" src="/app.js?v=5"></script>
 </body>
 </html>

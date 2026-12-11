@@ -131,8 +131,10 @@ const soundIconOn = document.getElementById('sound-icon-on');
 const soundIconOff = document.getElementById('sound-icon-off');
 
 const wireCanvas = document.getElementById('wire-canvas');
+const youFlagEl = document.getElementById('you-flag');
 const youCodeEl = document.getElementById('you-code');
 const youLabelEl = document.getElementById('you-label');
+const themFlagEl = document.getElementById('them-flag');
 const themCodeEl = document.getElementById('them-code');
 const fromLabelEl = document.getElementById('from-label');
 const playOpenBtn = document.getElementById('play-open');
@@ -986,6 +988,45 @@ function updateOnlineCounts(n) {
   globeOnlineEl.textContent = formatted;
 }
 
+const regionNames = (() => {
+  try {
+    return typeof Intl !== 'undefined' && Intl.DisplayNames
+      ? new Intl.DisplayNames(['en'], { type: 'region' })
+      : null;
+  } catch {
+    return null;
+  }
+})();
+
+function countryName(code) {
+  if (!code || code === 'FILM') return 'Stranger';
+  try {
+    return (regionNames && regionNames.of(code)) || code;
+  } catch {
+    return code;
+  }
+}
+
+function setDiscAvatar(imgEl, codeEl, country, fallbackText) {
+  const valid = typeof country === 'string' && /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1';
+  if (valid) {
+    imgEl.onerror = () => {
+      imgEl.hidden = true;
+      codeEl.hidden = false;
+      codeEl.textContent = country;
+    };
+    imgEl.src = `/flags/${country.toLowerCase()}.svg`;
+    imgEl.alt = countryName(country);
+    imgEl.hidden = false;
+    codeEl.hidden = true;
+    return;
+  }
+  imgEl.hidden = true;
+  imgEl.removeAttribute('src');
+  codeEl.hidden = false;
+  codeEl.textContent = fallbackText;
+}
+
 async function refreshOnlineCount() {
   try {
     const res = await fetch('/online', { cache: 'no-store' });
@@ -994,9 +1035,9 @@ async function refreshOnlineCount() {
     if (typeof data.o === 'number') {
       updateOnlineCounts(data.o);
     }
-    if (typeof data.me === 'string' && data.me && data.me !== 'FILM') {
-      youCodeEl.textContent = data.me;
-      youLabelEl.textContent = `You (${data.me})`;
+    if (typeof data.me === 'string' && data.me) {
+      setDiscAvatar(youFlagEl, youCodeEl, data.me, 'YOU');
+      youLabelEl.textContent = 'You';
     }
   } catch {
     // Ignore transient network errors during wake-up
@@ -1039,8 +1080,8 @@ function connectSocket(onOpenJoin = false) {
         browserId = msg.browserId;
         safeSet('tc_browser_id', browserId);
         updateOnlineCounts(msg.online);
-        youCodeEl.textContent = msg.country === 'FILM' ? 'YOU' : msg.country;
-        youLabelEl.textContent = msg.country === 'FILM' ? 'You' : `You (${msg.country})`;
+        setDiscAvatar(youFlagEl, youCodeEl, msg.country, 'YOU');
+        youLabelEl.textContent = 'You';
         break;
 
       case 'online':
@@ -1053,7 +1094,7 @@ function connectSocket(onOpenJoin = false) {
         playStrip.hidden = true;
         playOpenBtn.hidden = true;
         reportBtn.hidden = true;
-        themCodeEl.textContent = '';
+        setDiscAvatar(themFlagEl, themCodeEl, '', '');
         fromLabelEl.textContent = 'Waiting';
         skipBtn.textContent = 'Leave';
         setComposerEnabled(false, 'One moment');
@@ -1070,8 +1111,8 @@ function connectSocket(onOpenJoin = false) {
         playOpenBtn.setAttribute('aria-expanded', 'false');
         playOpenBtn.hidden = false;
         reportBtn.hidden = false;
-        themCodeEl.textContent = msg.partnerCountry === 'FILM' ? '★' : msg.partnerCountry;
-        fromLabelEl.textContent = msg.partnerCountry === 'FILM' ? 'Stranger' : msg.partnerCountry;
+        setDiscAvatar(themFlagEl, themCodeEl, msg.partnerCountry, '★');
+        fromLabelEl.textContent = countryName(msg.partnerCountry);
         skipBtn.textContent = 'Skip';
         setComposerEnabled(true, 'Say something');
         appendSystem(

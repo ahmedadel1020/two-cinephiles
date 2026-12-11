@@ -114,12 +114,16 @@ describe('two cinephiles WebSocket server', () => {
       expect(resumed.recentMessages?.some((l) => l.text === 'Have you seen Past Lives?')).toBe(true);
     }
 
-    // Check /health endpoint
+    // Check /health and /flags/<cc>.svg endpoints
     const healthRes = await fetch(`${url}/health`);
     expect(healthRes.status).toBe(200);
     const health = (await healthRes.json()) as { status: string; activeRooms: number };
     expect(health.status).toBe('ok');
     expect(health.activeRooms).toBe(1);
+
+    const flagRes = await fetch(`${url}/flags/eg.svg`);
+    expect(flagRes.status).toBe(200);
+    expect(flagRes.headers.get('content-type')).toContain('image/svg+xml');
 
     await c1Reconnected.close();
     await c2.close();

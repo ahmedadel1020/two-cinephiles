@@ -62,11 +62,11 @@ function getClientIp(req: http.IncomingMessage, trustProxy: boolean): string {
 
 function getClientCountry(req: http.IncomingMessage): string {
   const cfCountry = req.headers['cf-ipcountry'];
-  if (typeof cfCountry === 'string' && /^[A-Z]{2}$/.test(cfCountry)) {
+  if (typeof cfCountry === 'string' && /^[A-Z]{2}$/.test(cfCountry) && cfCountry !== 'XX' && cfCountry !== 'T1') {
     return cfCountry;
   }
   const vercelCountry = req.headers['x-vercel-ip-country'];
-  if (typeof vercelCountry === 'string' && /^[A-Z]{2}$/.test(vercelCountry)) {
+  if (typeof vercelCountry === 'string' && /^[A-Z]{2}$/.test(vercelCountry) && vercelCountry !== 'XX') {
     return vercelCountry;
   }
   return 'FILM';
@@ -75,6 +75,7 @@ function getClientCountry(req: http.IncomingMessage): string {
 export function createAppServer(config: ServerConfig = {}) {
   const dirname = path.dirname(fileURLToPath(import.meta.url));
   const publicDir = config.publicDir ?? path.resolve(dirname, '../../public');
+  const flagsDir = path.resolve(dirname, '../../node_modules/flag-icons/flags/1x1');
   const trustProxy =
     config.trustProxy ??
     (process.env.TRUST_PROXY === '0'
@@ -101,6 +102,21 @@ export function createAppServer(config: ServerConfig = {}) {
 
   // Cache static files in memory with ETag for fast serving and instant deploy updates
   const staticCache = new Map<string, { body: Buffer; contentType: string; etag: string }>();
+
+  async function readFlagSvg(cc: string): Promise<Buffer | null> {
+    const cacheKey = `flag:${cc}`;
+    const cached = staticCache.get(cacheKey);
+    if (cached) return cached.body;
+    const flagPath = path.resolve(flagsDir, `${cc}.svg`);
+    if (!flagPath.startsWith(flagsDir)) return null;
+    try {
+      const body = await fs.readFile(flagPath);
+      staticCache.set(cacheKey, { body, contentType: 'image/svg+xml', etag: `"flag-${cc}"` });
+      return body;
+    } catch {
+      return null;
+    }
+  }
 
   async function readStatic(
     relPath: string,
@@ -183,6 +199,19 @@ export function createAppServer(config: ServerConfig = {}) {
         }),
       );
       return;
+    }
+
+    const flagMatch = /^\/flags\/([a-z]{2})\.svg$/.exec(pathname);
+    if (flagMatch) {
+      const svg = await readFlagSvg(flagMatch[1]);
+      if (svg) {
+        res.writeHead(200, {
+          'Content-Type': 'image/svg+xml',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        });
+        res.end(svg);
+        return;
+      }
     }
 
     const fileMap: Record<string, string> = {
