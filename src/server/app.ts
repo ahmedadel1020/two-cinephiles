@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import { RedisClusterAdapter, type ClusterAdapter } from './cluster.js';
 import { Matchmaker } from './matchmaker.js';
 import { IpConnectionTracker } from './rateLimit.js';
 import { createModerationStore, hashIp, type ModerationStore } from './store.js';
@@ -12,6 +13,7 @@ export interface ServerConfig {
   port?: number;
   host?: string;
   redisUrl?: string;
+  cluster?: ClusterAdapter;
   ipHashSecret?: string;
   trustProxy?: boolean;
   maxConnsPerIp?: number;
@@ -77,9 +79,13 @@ export function createAppServer(config: ServerConfig = {}) {
   const maxGlobalConns = config.maxGlobalConns ?? Number(process.env.MAX_GLOBAL_CONNECTIONS ?? 10_000);
   const heartbeatIntervalMs = config.heartbeatIntervalMs ?? 25_000;
 
-  const store: ModerationStore = createModerationStore(config.redisUrl ?? process.env.REDIS_URL);
+  const redisUrl = config.redisUrl ?? process.env.REDIS_URL;
+  const cluster: ClusterAdapter | undefined =
+    config.cluster ?? (redisUrl && redisUrl.trim() ? new RedisClusterAdapter(redisUrl.trim()) : undefined);
+  const store: ModerationStore = createModerationStore(redisUrl);
   const matchmaker = new Matchmaker({
     store,
+    cluster,
     reconnectGraceMs: config.reconnectGraceMs,
     onlineBroadcastIntervalMs: config.onlineBroadcastIntervalMs,
   });
@@ -136,13 +142,14 @@ export function createAppServer(config: ServerConfig = {}) {
     }
 
     if (pathname === '/online' || routeParam === 'online') {
+      const onlineCount = await matchmaker.getGlobalOnlineCount();
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
       });
       res.end(
         JSON.stringify({
-          o: matchmaker.getOnlineCount(),
+          o: onlineCount,
           me: getClientCountry(req),
         }),
       );
@@ -301,7 +308,9 @@ export function createAppServer(config: ServerConfig = {}) {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     matchmaker.dispose();
     await new Promise<void>((resolve) => wss.close(() => resolve()));
+    httpServer.closeAllConnections();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    if (cluster) await cluster.close();
     await store.close();
   }
 

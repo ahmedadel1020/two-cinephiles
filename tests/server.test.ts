@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createAppServer } from '../src/server/app.js';
+import { InMemoryClusterHub } from '../src/server/cluster.js';
 import type { ServerMessage } from '../src/shared/types.js';
 
 interface TestClient {
@@ -208,5 +209,82 @@ describe('two cinephiles WebSocket server', () => {
     });
     expect(firstMsg.type).toBe('banned');
     blockedWs.close();
+  });
+
+  it('pairs, chats, plays games, and resumes across two separate server instances via ClusterAdapter', async () => {
+    const hub = new InMemoryClusterHub();
+    const appA = createAppServer({
+      port: 0,
+      cluster: hub.createAdapter(),
+      maxConnsPerIp: 20,
+      reconnectGraceMs: 2000,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const appB = createAppServer({
+      port: 0,
+      cluster: hub.createAdapter(),
+      maxConnsPerIp: 20,
+      reconnectGraceMs: 2000,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+
+    try {
+      const aInfo = await appA.start();
+      const bInfo = await appB.start();
+
+      const c1 = await connectClient(`ws://127.0.0.1:${aInfo.port}/ws`, 'cluster-user-1111');
+      const c2 = await connectClient(`ws://127.0.0.1:${bInfo.port}/ws`, 'cluster-user-2222');
+
+      c1.send({ type: 'join', mood: 'classics', spoilerFree: true });
+      await c1.waitFor((m) => m.type === 'waiting');
+
+      c2.send({ type: 'join', mood: 'classics', spoilerFree: true });
+      const m1 = await c1.waitFor((m) => m.type === 'matched');
+      const m2 = await c2.waitFor((m) => m.type === 'matched');
+      expect(m1.type).toBe('matched');
+      expect(m2.type).toBe('matched');
+
+      // Cross-instance chat
+      c1.send({ type: 'chat', text: 'Vertigo or Rear Window?' });
+      const chatOn2 = await c2.waitFor(
+        (m) => m.type === 'chat' && m.line.text === 'Vertigo or Rear Window?',
+      );
+      expect(chatOn2.type === 'chat' && chatOn2.line.sender).toBe('stranger');
+
+      // Cross-instance game (c2 is on appB, host is appA)
+      c2.send({ type: 'game_start', kind: 'hottake' });
+      await c1.waitFor((m) => m.type === 'game_state' && m.game.kind === 'hottake');
+      await c2.waitFor((m) => m.type === 'game_state' && m.game.kind === 'hottake');
+
+      c2.send({ type: 'game_action', action: { type: 'hottake_vote', stance: 'agree' } });
+      c1.send({ type: 'game_action', action: { type: 'hottake_vote', stance: 'disagree' } });
+      const revealed = await c2.waitFor(
+        (m) => m.type === 'game_state' && m.game.kind === 'hottake' && m.game.revealed,
+      );
+      expect(revealed.type).toBe('game_state');
+
+      // Reconnect c1 onto appB (different instance!) and verify history + game recovery
+      await c1.close();
+      const c1Moved = await connectClient(`ws://127.0.0.1:${bInfo.port}/ws`, 'cluster-user-1111');
+      const resumed = await c1Moved.waitFor((m) => m.type === 'matched' && m.resumed === true);
+      expect(resumed.type).toBe('matched');
+      if (resumed.type === 'matched') {
+        expect(resumed.recentMessages?.some((l) => l.text === 'Vertigo or Rear Window?')).toBe(true);
+        expect(resumed.activeGame?.kind).toBe('hottake');
+      }
+
+      // Skip after moving instances
+      c2.send({ type: 'skip' });
+      const left = await c1Moved.waitFor((m) => m.type === 'partner_left');
+      expect(left.type === 'partner_left' && left.reason).toBe('skipped');
+
+      await c1Moved.close();
+      await c2.close();
+    } finally {
+      await appA.close();
+      await appB.close();
+    }
   });
 });

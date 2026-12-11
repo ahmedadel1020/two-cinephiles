@@ -3,10 +3,12 @@ import type { WebSocket } from 'ws';
 import type {
   ChatLine,
   ClientMessage,
+  GameActionPayload,
   GameKind,
   MoodId,
   ServerMessage,
 } from '../shared/types.js';
+import type { ClusterAdapter, ClusterEvent, StoredLineData, StoredRoomData } from './cluster.js';
 import { ICEBREAKERS, MOOD_LABELS, pickRandom } from './filmData.js';
 import {
   applyGameAction,
@@ -33,23 +35,17 @@ export interface ClientSession {
   lastLeftAt: number;
 }
 
-interface StoredLine {
-  id: string;
-  senderBrowserId: string;
-  text: string;
-  ts: number;
-}
-
 interface Room {
   id: string;
-  players: [string, string]; // [browserId0, browserId1]
+  players: [string, string];
+  insts: [string, string];
   countries: [string, string];
   mood: MoodId;
   spoilerFree: boolean;
   icebreaker: string;
-  messages: StoredLine[];
+  hostInst: string;
+  messages: StoredLineData[];
   game: RoomGameState | null;
-  lastPartnerIdBySlot?: [string, string];
   reportedBy: Set<string>;
   disconnectTimers: [NodeJS.Timeout | null, NodeJS.Timeout | null];
   createdAt: number;
@@ -57,6 +53,7 @@ interface Room {
 
 export interface MatchmakerOptions {
   store: ModerationStore;
+  cluster?: ClusterAdapter;
   reconnectGraceMs?: number;
   maxBufferedBytes?: number;
   maxMessageLength?: number;
@@ -69,19 +66,20 @@ const SKIP_REPAIR_COOLDOWN_MS = 5000;
 
 export class Matchmaker {
   private readonly store: ModerationStore;
+  private readonly cluster?: ClusterAdapter;
   private readonly reconnectGraceMs: number;
   private readonly maxBufferedBytes: number;
   private readonly maxMessageLength: number;
 
   private sessionsByConn = new Map<string, ClientSession>();
   private sessionByBrowserId = new Map<string, ClientSession>();
-  private queues = new Map<string, Set<string>>(); // queueKey -> Set<browserId>
+  private queues = new Map<string, Set<string>>();
   private rooms = new Map<string, Room>();
   private roomByBrowserId = new Map<string, string>();
   private lastPartnerInfo = new Map<string, { partnerId: string; ipHash: string; at: number }>();
 
-  private readonly chatLimiter = new TokenBucketLimiter(8, 2.5); // burst 8 msgs, 2.5/sec sustained
-  private readonly skipLimiter = new TokenBucketLimiter(5, 0.5); // burst 5 skips, 1 every 2s sustained
+  private readonly chatLimiter = new TokenBucketLimiter(8, 2.5);
+  private readonly skipLimiter = new TokenBucketLimiter(5, 0.5);
   private readonly gameLimiter = new TokenBucketLimiter(10, 3);
 
   private lastBroadcastOnline = -1;
@@ -90,14 +88,19 @@ export class Matchmaker {
 
   constructor(options: MatchmakerOptions) {
     this.store = options.store;
+    this.cluster = options.cluster;
     this.reconnectGraceMs = options.reconnectGraceMs ?? 15_000;
     this.maxBufferedBytes = options.maxBufferedBytes ?? 64 * 1024;
     this.maxMessageLength = options.maxMessageLength ?? 1000;
 
+    if (this.cluster) {
+      this.cluster.onEvent((ev) => this.handleClusterEvent(ev));
+    }
+
     const broadcastMs = options.onlineBroadcastIntervalMs ?? 3000;
     if (broadcastMs > 0) {
       this.onlineTimer = setInterval(() => {
-        this.broadcastOnlineIfChanged();
+        void this.broadcastOnlineIfChanged();
       }, broadcastMs);
       this.onlineTimer.unref();
     }
@@ -115,6 +118,13 @@ export class Matchmaker {
   }
 
   getOnlineCount(): number {
+    return this.sessionByBrowserId.size;
+  }
+
+  async getGlobalOnlineCount(): Promise<number> {
+    if (this.cluster) {
+      return await this.cluster.getOnlineCount();
+    }
     return this.sessionByBrowserId.size;
   }
 
@@ -148,10 +158,9 @@ export class Matchmaker {
       return null;
     }
 
-    // Replace stale connection for same browserId (multi-tab or fast refresh)
     const previous = this.sessionByBrowserId.get(browserId);
     if (previous) {
-      this.removeFromQueue(previous);
+      await this.removeFromQueue(previous);
       this.sessionsByConn.delete(previous.connId);
       if (previous.ws.readyState === previous.ws.OPEN) {
         previous.ws.close(4001, 'Replaced by newer tab');
@@ -176,45 +185,91 @@ export class Matchmaker {
     this.sessionsByConn.set(session.connId, session);
     this.sessionByBrowserId.set(browserId, session);
 
+    const online = this.cluster
+      ? await this.cluster.setPresence(browserId, true)
+      : this.getOnlineCount();
+
     this.send(session, {
       type: 'hello',
       browserId,
       country,
-      online: this.getOnlineCount(),
+      online,
     });
 
-    // Check if user has an active room in reconnect grace period
-    const existingRoomId = this.roomByBrowserId.get(browserId);
-    if (existingRoomId) {
-      const room = this.rooms.get(existingRoomId);
-      if (room) {
-        const slot = this.getSlot(room, browserId);
-        if (slot !== null) {
-          const timer = room.disconnectTimers[slot];
-          if (timer) {
-            clearTimeout(timer);
-            room.disconnectTimers[slot] = null;
-          }
-          session.roomId = room.id;
-          const other: PlayerSlot = slot === 0 ? 1 : 0;
-          this.send(session, {
-            type: 'matched',
-            roomId: room.id,
-            partnerCountry: room.countries[other],
-            mood: room.mood,
-            spoilerFree: room.spoilerFree,
-            icebreaker: room.icebreaker,
-            resumed: true,
-            recentMessages: room.messages.map((m) => this.toChatLine(m, browserId)),
-            activeGame: room.game ? toPublicGameView(room.game, slot) : null,
-          });
-          return session;
-        }
-      }
-      this.roomByBrowserId.delete(browserId);
+    // Check local or cluster room for reconnect recovery
+    const resumed = await this.tryResumeRoom(session);
+    if (resumed) {
+      return session;
     }
 
     return session;
+  }
+
+  private async tryResumeRoom(session: ClientSession): Promise<boolean> {
+    const browserId = session.browserId;
+    let roomId = this.roomByBrowserId.get(browserId) ?? null;
+    if (!roomId && this.cluster) {
+      roomId = await this.cluster.getUserRoomId(browserId);
+    }
+    if (!roomId) return false;
+
+    let room = this.rooms.get(roomId) ?? null;
+    if (this.cluster) {
+      const stored = await this.cluster.getRoom(roomId);
+      if (!stored) {
+        this.rooms.delete(roomId);
+        this.roomByBrowserId.delete(browserId);
+        return false;
+      }
+      room = this.hydrateRoom(stored);
+      room.messages = await this.cluster.getRoomMessages(roomId);
+      this.rooms.set(room.id, room);
+    }
+    if (!room) {
+      this.roomByBrowserId.delete(browserId);
+      return false;
+    }
+
+    const slot = this.getSlot(room, browserId);
+    if (slot === null) return false;
+
+    const timer = room.disconnectTimers[slot];
+    if (timer) {
+      clearTimeout(timer);
+      room.disconnectTimers[slot] = null;
+    }
+
+    session.roomId = room.id;
+    this.roomByBrowserId.set(browserId, room.id);
+
+    const other: PlayerSlot = slot === 0 ? 1 : 0;
+    if (this.cluster) {
+      const myInst = this.cluster.instanceId;
+      room.insts[slot] = myInst;
+      const field = slot === 0 ? 'inst0' : 'inst1';
+      await this.cluster.updateRoomField(room.id, { [field]: myInst });
+      if (room.insts[other] && room.insts[other] !== myInst) {
+        await this.cluster.publish(room.insts[other], {
+          type: 'room_member_moved',
+          roomId: room.id,
+          browserId,
+          newInst: myInst,
+        });
+      }
+    }
+
+    this.send(session, {
+      type: 'matched',
+      roomId: room.id,
+      partnerCountry: room.countries[other],
+      mood: room.mood,
+      spoilerFree: room.spoilerFree,
+      icebreaker: room.icebreaker,
+      resumed: true,
+      recentMessages: room.messages.map((m) => this.toChatLine(m, browserId)),
+      activeGame: room.game ? toPublicGameView(room.game, slot) : null,
+    });
+    return true;
   }
 
   async handleMessage(session: ClientSession, raw: string): Promise<void> {
@@ -248,15 +303,15 @@ export class Matchmaker {
         }
         const mood: MoodId = msg.mood && VALID_MOODS.has(msg.mood) ? msg.mood : 'any';
         const spoilerFree = msg.spoilerFree !== false;
-        this.leaveActiveRoom(session, 'skipped');
-        this.enqueueOrMatch(session, mood, spoilerFree);
+        await this.leaveActiveRoom(session, 'skipped');
+        await this.enqueueOrMatch(session, mood, spoilerFree);
         return;
       }
 
       case 'widen': {
         if (!session.queueKey || session.roomId) return;
-        this.removeFromQueue(session);
-        this.enqueueOrMatch(session, 'any', session.spoilerFree);
+        await this.removeFromQueue(session);
+        await this.enqueueOrMatch(session, 'any', session.spoilerFree);
         return;
       }
 
@@ -265,8 +320,8 @@ export class Matchmaker {
           this.sendError(session, 'RATE_LIMIT', 'Please wait a second before skipping.');
           return;
         }
-        this.removeFromQueue(session);
-        this.leaveActiveRoom(session, 'skipped');
+        await this.removeFromQueue(session);
+        await this.leaveActiveRoom(session, 'skipped');
         return;
       }
 
@@ -280,67 +335,103 @@ export class Matchmaker {
         if (!text) return;
         const clipped = text.slice(0, this.maxMessageLength);
 
-        const room = this.rooms.get(session.roomId);
+        const room = await this.resolveRoom(session.roomId);
         if (!room) return;
         const slot = this.getSlot(room, session.browserId);
         if (slot === null) return;
-        const otherId = room.players[slot === 0 ? 1 : 0];
-        const partner = this.sessionByBrowserId.get(otherId);
+        const other: PlayerSlot = slot === 0 ? 1 : 0;
+        const otherId = room.players[other];
 
-        const stored: StoredLine = {
+        const stored: StoredLineData = {
           id: crypto.randomUUID(),
           senderBrowserId: session.browserId,
           text: clipped,
           ts: Date.now(),
         };
+
         room.messages.push(stored);
         if (room.messages.length > MAX_RECENT_MESSAGES) {
           room.messages.shift();
         }
+        if (this.cluster) {
+          await this.cluster.appendRoomMessage(room.id, stored);
+        }
         void this.store.incrementStat('totalMessages');
 
         this.send(session, { type: 'chat', line: this.toChatLine(stored, session.browserId) });
-        if (partner) {
-          this.send(partner, { type: 'chat', line: this.toChatLine(stored, otherId) });
-        }
+        await this.deliverToPartner(room, other, {
+          type: 'deliver_chat',
+          targetBrowserId: otherId,
+          roomId: room.id,
+          line: stored,
+        }, { type: 'chat', line: this.toChatLine(stored, otherId) });
         return;
       }
 
       case 'next_icebreaker': {
         if (!session.roomId) return;
         if (!this.gameLimiter.allow(session.browserId)) return;
-        const room = this.rooms.get(session.roomId);
+        const room = await this.resolveRoom(session.roomId);
         if (!room) return;
+        const slot = this.getSlot(room, session.browserId);
+        if (slot === null) return;
+        const other: PlayerSlot = slot === 0 ? 1 : 0;
+
         room.icebreaker = pickRandom(ICEBREAKERS, room.icebreaker);
-        this.broadcastRoom(room, { type: 'icebreaker', text: room.icebreaker });
+        if (this.cluster) {
+          await this.cluster.updateRoomField(room.id, { icebreaker: room.icebreaker });
+        }
+
+        this.send(session, { type: 'icebreaker', text: room.icebreaker });
+        await this.deliverToPartner(room, other, {
+          type: 'deliver_icebreaker',
+          targetBrowserId: room.players[other],
+          roomId: room.id,
+          text: room.icebreaker,
+        }, { type: 'icebreaker', text: room.icebreaker });
         return;
       }
 
       case 'game_start': {
         if (!session.roomId) return;
         if (!this.gameLimiter.allow(session.browserId)) return;
-        const room = this.rooms.get(session.roomId);
-        if (!room) return;
         const kind = msg.kind;
         if (kind !== 'hottake' && kind !== 'trivia' && kind !== 'rank' && kind !== 'guess') {
           return;
         }
-        room.game = createGameState(kind);
-        this.broadcastGameState(room);
+        const room = await this.resolveRoom(session.roomId);
+        if (!room) return;
+
+        if (this.cluster && room.hostInst !== this.cluster.instanceId) {
+          await this.cluster.publish(room.hostInst, {
+            type: 'game_start_forward',
+            roomId: room.id,
+            kind,
+          });
+          return;
+        }
+
+        await this.processGameStart(room, kind);
         return;
       }
 
       case 'game_action': {
         if (!session.roomId) return;
         if (!this.gameLimiter.allow(session.browserId)) return;
-        const room = this.rooms.get(session.roomId);
-        if (!room || !room.game) return;
-        const slot = this.getSlot(room, session.browserId);
-        if (slot === null) return;
-        const changed = applyGameAction(room.game, slot, msg.action);
-        if (changed) {
-          this.broadcastGameState(room);
+        const room = await this.resolveRoom(session.roomId);
+        if (!room) return;
+
+        if (this.cluster && room.hostInst !== this.cluster.instanceId) {
+          await this.cluster.publish(room.hostInst, {
+            type: 'game_action_forward',
+            roomId: room.id,
+            actorBrowserId: session.browserId,
+            action: msg.action,
+          });
+          return;
         }
+
+        await this.processGameAction(room, session.browserId, msg.action);
         return;
       }
 
@@ -355,13 +446,15 @@ export class Matchmaker {
     const active = this.sessionByBrowserId.get(session.browserId);
     this.sessionsByConn.delete(session.connId);
 
-    // If a newer connection already replaced this one, do nothing further
     if (!active || active.connId !== session.connId) {
       return;
     }
 
     this.sessionByBrowserId.delete(session.browserId);
-    this.removeFromQueue(session);
+    void this.removeFromQueue(session);
+    if (this.cluster) {
+      void this.cluster.setPresence(session.browserId, false);
+    }
 
     if (!session.roomId) return;
     const room = this.rooms.get(session.roomId);
@@ -373,14 +466,31 @@ export class Matchmaker {
     const slot = this.getSlot(room, session.browserId);
     if (slot === null) return;
 
-    // Start grace timer so page refreshes can seamlessly reconnect
     if (!room.disconnectTimers[slot]) {
       room.disconnectTimers[slot] = setTimeout(() => {
         room.disconnectTimers[slot] = null;
-        this.teardownRoom(room.id, session.browserId, 'disconnected');
+        void this.handleDisconnectGraceExpired(room.id, session.browserId);
       }, this.reconnectGraceMs);
       room.disconnectTimers[slot]?.unref();
     }
+  }
+
+  private async handleDisconnectGraceExpired(roomId: string, browserId: string): Promise<void> {
+    if (this.sessionByBrowserId.has(browserId)) {
+      return;
+    }
+    if (this.cluster) {
+      const stored = await this.cluster.getRoom(roomId);
+      if (!stored) return;
+      const slot = stored.p0 === browserId ? 0 : stored.p1 === browserId ? 1 : -1;
+      if (slot === -1) return;
+      const currentInst = slot === 0 ? stored.inst0 : stored.inst1;
+      // User already reconnected to another serverless instance
+      if (currentInst !== this.cluster.instanceId) {
+        return;
+      }
+    }
+    await this.teardownRoom(roomId, browserId, 'disconnected');
   }
 
   sweepHeartbeats(): void {
@@ -404,11 +514,158 @@ export class Matchmaker {
         if (timer) clearTimeout(timer);
       }
     }
+    for (const session of this.sessionsByConn.values()) {
+      session.ws.terminate();
+    }
     this.rooms.clear();
     this.queues.clear();
     this.sessionsByConn.clear();
     this.sessionByBrowserId.clear();
     this.roomByBrowserId.clear();
+  }
+
+  private async handleClusterEvent(ev: ClusterEvent): Promise<void> {
+    switch (ev.type) {
+      case 'room_matched': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        target.queueKey = null;
+        target.roomId = ev.roomId;
+        this.roomByBrowserId.set(target.browserId, ev.roomId);
+
+        if (!this.rooms.has(ev.roomId) && this.cluster) {
+          const stored = await this.cluster.getRoom(ev.roomId);
+          if (stored) {
+            this.rooms.set(ev.roomId, this.hydrateRoom(stored));
+          }
+        }
+
+        const room = this.rooms.get(ev.roomId);
+        if (room) {
+          const slot = this.getSlot(room, target.browserId);
+          if (slot !== null) {
+            const otherId = room.players[slot === 0 ? 1 : 0];
+            this.lastPartnerInfo.set(target.browserId, {
+              partnerId: otherId,
+              ipHash: 'remote',
+              at: Date.now(),
+            });
+          }
+        }
+
+        this.send(target, {
+          type: 'matched',
+          roomId: ev.roomId,
+          partnerCountry: ev.partnerCountry,
+          mood: ev.mood,
+          spoilerFree: ev.spoilerFree,
+          icebreaker: ev.icebreaker,
+        });
+        return;
+      }
+
+      case 'deliver_chat': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        const room = this.rooms.get(ev.roomId);
+        if (room) {
+          room.messages.push(ev.line);
+          if (room.messages.length > MAX_RECENT_MESSAGES) room.messages.shift();
+        }
+        this.send(target, {
+          type: 'chat',
+          line: this.toChatLine(ev.line, target.browserId),
+        });
+        return;
+      }
+
+      case 'deliver_icebreaker': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        const room = this.rooms.get(ev.roomId);
+        if (room) room.icebreaker = ev.text;
+        this.send(target, { type: 'icebreaker', text: ev.text });
+        return;
+      }
+
+      case 'deliver_game_state': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        this.send(target, { type: 'game_state', game: ev.game });
+        return;
+      }
+
+      case 'game_start_forward': {
+        const room = await this.resolveRoom(ev.roomId);
+        if (!room) return;
+        await this.processGameStart(room, ev.kind);
+        return;
+      }
+
+      case 'game_action_forward': {
+        const room = await this.resolveRoom(ev.roomId);
+        if (!room) return;
+        await this.processGameAction(room, ev.actorBrowserId, ev.action);
+        return;
+      }
+
+      case 'room_member_moved': {
+        const room = this.rooms.get(ev.roomId);
+        if (!room) return;
+        const slot = this.getSlot(room, ev.browserId);
+        if (slot === null) return;
+        room.insts[slot] = ev.newInst;
+        const timer = room.disconnectTimers[slot];
+        if (timer) {
+          clearTimeout(timer);
+          room.disconnectTimers[slot] = null;
+        }
+        return;
+      }
+
+      case 'partner_left': {
+        this.clearLocalRoomFor(ev.targetBrowserId, ev.roomId);
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (target) {
+          this.send(target, { type: 'partner_left', reason: ev.reason });
+        }
+        return;
+      }
+
+      case 'banned_kick': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        await this.removeFromQueue(target);
+        this.send(target, { type: 'banned', until: ev.until, reason: ev.reason });
+        target.ws.close(4003, 'Banned');
+        return;
+      }
+    }
+  }
+
+  private async processGameStart(room: Room, kind: GameKind): Promise<void> {
+    room.game = createGameState(kind);
+    if (this.cluster) {
+      await this.cluster.updateRoomField(room.id, { gameJson: JSON.stringify(room.game) });
+    }
+    await this.broadcastGameState(room);
+  }
+
+  private async processGameAction(
+    room: Room,
+    actorBrowserId: string,
+    action: GameActionPayload,
+  ): Promise<void> {
+    if (!room.game) return;
+    const slot = this.getSlot(room, actorBrowserId);
+    if (slot === null) return;
+    const changed = applyGameAction(room.game, slot, action);
+    if (!changed) return;
+
+    if (this.cluster) {
+      await this.cluster.updateRoomField(room.id, { gameJson: JSON.stringify(room.game) });
+    }
+    await this.broadcastGameState(room);
   }
 
   private async handleReport(session: ClientSession): Promise<void> {
@@ -417,7 +674,7 @@ export class Matchmaker {
     let activeRoom: Room | null = null;
 
     if (session.roomId) {
-      const room = this.rooms.get(session.roomId);
+      const room = await this.resolveRoom(session.roomId);
       if (room) {
         const slot = this.getSlot(room, session.browserId);
         if (slot !== null) {
@@ -449,34 +706,125 @@ export class Matchmaker {
     );
 
     if (activeRoom) {
-      this.teardownRoom(activeRoom.id, session.browserId, 'reported');
+      await this.teardownRoom(activeRoom.id, session.browserId, 'reported');
     }
 
     if (result.newlyBanned) {
+      const until = result.until ?? Date.now() + 86_400_000;
+      const reason = 'Your browser has been banned following multiple reports.';
       const offender = this.sessionByBrowserId.get(targetId);
       if (offender) {
-        this.removeFromQueue(offender);
-        this.send(offender, {
-          type: 'banned',
-          until: result.until ?? Date.now() + 86_400_000,
-          reason: 'Your browser has been banned following multiple reports.',
-        });
+        await this.removeFromQueue(offender);
+        this.send(offender, { type: 'banned', until, reason });
         offender.ws.close(4003, 'Banned');
+      } else if (this.cluster && activeRoom) {
+        const targetSlot = this.getSlot(activeRoom, targetId);
+        if (targetSlot !== null && activeRoom.insts[targetSlot] !== this.cluster.instanceId) {
+          await this.cluster.publish(activeRoom.insts[targetSlot], {
+            type: 'banned_kick',
+            targetBrowserId: targetId,
+            until,
+            reason,
+          });
+        }
       }
     }
   }
 
-  private enqueueOrMatch(session: ClientSession, mood: MoodId, spoilerFree: boolean): void {
-    this.removeFromQueue(session);
+  private async enqueueOrMatch(
+    session: ClientSession,
+    mood: MoodId,
+    spoilerFree: boolean,
+  ): Promise<void> {
+    await this.removeFromQueue(session);
     session.mood = mood;
     session.spoilerFree = spoilerFree;
 
     const queueKey = this.makeQueueKey(mood, spoilerFree);
-    const candidate = this.findCandidate(queueKey, session);
 
+    if (this.cluster) {
+      const roomId = crypto.randomUUID();
+      const icebreaker = pickRandom(ICEBREAKERS);
+      const cooldownActive =
+        Boolean(session.lastPartnerId) && Date.now() - session.lastLeftAt < SKIP_REPAIR_COOLDOWN_MS;
+
+      const res = await this.cluster.tryMatchOrEnqueue({
+        browserId: session.browserId,
+        country: session.country,
+        ipHash: session.ipHash,
+        mood,
+        spoilerFree,
+        lastPartnerId: session.lastPartnerId,
+        cooldownActive,
+        roomId,
+        icebreaker,
+      });
+
+      if (!res.matched) {
+        session.queueKey = queueKey;
+        this.send(session, { type: 'waiting', mood, spoilerFree });
+        return;
+      }
+
+      const room: Room = {
+        id: res.roomId,
+        players: [res.partnerId, session.browserId],
+        insts: [res.partnerInst, this.cluster.instanceId],
+        countries: [res.partnerCountry, session.country],
+        mood,
+        spoilerFree,
+        icebreaker: res.icebreaker,
+        hostInst: res.partnerInst,
+        messages: [],
+        game: null,
+        reportedBy: new Set(),
+        disconnectTimers: [null, null],
+        createdAt: Date.now(),
+      };
+
+      this.rooms.set(room.id, room);
+      this.roomByBrowserId.set(session.browserId, room.id);
+      session.roomId = room.id;
+
+      this.lastPartnerInfo.set(session.browserId, {
+        partnerId: res.partnerId,
+        ipHash: res.partnerIpHash,
+        at: Date.now(),
+      });
+
+      void this.store.incrementStat('totalChats');
+
+      this.send(session, {
+        type: 'matched',
+        roomId: room.id,
+        partnerCountry: res.partnerCountry,
+        mood,
+        spoilerFree,
+        icebreaker: res.icebreaker,
+      });
+
+      const matchEv: ClusterEvent = {
+        type: 'room_matched',
+        roomId: room.id,
+        targetBrowserId: res.partnerId,
+        partnerCountry: session.country,
+        mood,
+        spoilerFree,
+        icebreaker: res.icebreaker,
+      };
+      if (res.partnerInst === this.cluster.instanceId) {
+        await this.handleClusterEvent(matchEv);
+      } else {
+        await this.cluster.publish(res.partnerInst, matchEv);
+      }
+      return;
+    }
+
+    // Local in-memory fast path (single node, 5,000+ connections)
+    const candidate = this.findCandidate(queueKey, session);
     if (candidate) {
-      this.removeFromQueue(candidate);
-      this.createRoom(session, candidate, mood, spoilerFree);
+      await this.removeFromQueue(candidate);
+      this.createLocalRoom(session, candidate, mood, spoilerFree);
       return;
     }
 
@@ -519,15 +867,22 @@ export class Matchmaker {
     return null;
   }
 
-  private createRoom(a: ClientSession, b: ClientSession, mood: MoodId, spoilerFree: boolean): void {
+  private createLocalRoom(
+    a: ClientSession,
+    b: ClientSession,
+    mood: MoodId,
+    spoilerFree: boolean,
+  ): void {
     const roomId = crypto.randomUUID();
     const room: Room = {
       id: roomId,
       players: [a.browserId, b.browserId],
+      insts: ['local', 'local'],
       countries: [a.country, b.country],
       mood,
       spoilerFree,
       icebreaker: pickRandom(ICEBREAKERS),
+      hostInst: 'local',
       messages: [],
       game: null,
       reportedBy: new Set(),
@@ -572,17 +927,20 @@ export class Matchmaker {
     });
   }
 
-  private leaveActiveRoom(session: ClientSession, reason: 'skipped' | 'disconnected'): void {
+  private async leaveActiveRoom(
+    session: ClientSession,
+    reason: 'skipped' | 'disconnected',
+  ): Promise<void> {
     if (!session.roomId) return;
-    this.teardownRoom(session.roomId, session.browserId, reason);
+    await this.teardownRoom(session.roomId, session.browserId, reason);
   }
 
-  private teardownRoom(
+  private async teardownRoom(
     roomId: string,
     initiatorId: string,
     reason: 'skipped' | 'disconnected' | 'reported',
-  ): void {
-    const room = this.rooms.get(roomId);
+  ): Promise<void> {
+    const room = await this.resolveRoom(roomId);
     if (!room) return;
 
     for (const timer of room.disconnectTimers) {
@@ -590,43 +948,119 @@ export class Matchmaker {
     }
 
     this.rooms.delete(roomId);
-
     const [id0, id1] = room.players;
-    this.roomByBrowserId.delete(id0);
-    this.roomByBrowserId.delete(id1);
+    this.clearLocalRoomFor(id0, roomId);
+    this.clearLocalRoomFor(id1, roomId);
 
-    const now = Date.now();
-    const s0 = this.sessionByBrowserId.get(id0);
-    const s1 = this.sessionByBrowserId.get(id1);
-
-    if (s0) {
-      s0.roomId = null;
-      s0.lastPartnerId = id1;
-      s0.lastLeftAt = now;
-      if (id0 !== initiatorId) {
-        this.send(s0, { type: 'partner_left', reason });
-      }
+    if (this.cluster) {
+      await this.cluster.deleteRoom(roomId, id0, id1);
     }
-    if (s1) {
-      s1.roomId = null;
-      s1.lastPartnerId = id0;
-      s1.lastLeftAt = now;
-      if (id1 !== initiatorId) {
-        this.send(s1, { type: 'partner_left', reason });
-      }
+
+    const otherSlot: PlayerSlot | null = id0 === initiatorId ? 1 : id1 === initiatorId ? 0 : null;
+    if (otherSlot === null) return;
+
+    const otherId = room.players[otherSlot];
+    const localPartner = this.sessionByBrowserId.get(otherId);
+    if (localPartner) {
+      this.send(localPartner, { type: 'partner_left', reason });
+    } else if (this.cluster && room.insts[otherSlot] !== this.cluster.instanceId) {
+      await this.cluster.publish(room.insts[otherSlot], {
+        type: 'partner_left',
+        targetBrowserId: otherId,
+        roomId,
+        reason,
+      });
     }
   }
 
-  private removeFromQueue(session: ClientSession): void {
+  private clearLocalRoomFor(browserId: string, roomId: string): void {
+    const room = this.rooms.get(roomId);
+    if (room) {
+      const slot = this.getSlot(room, browserId);
+      if (slot !== null && room.disconnectTimers[slot]) {
+        clearTimeout(room.disconnectTimers[slot]!);
+        room.disconnectTimers[slot] = null;
+      }
+    }
+    this.roomByBrowserId.delete(browserId);
+    const s = this.sessionByBrowserId.get(browserId);
+    if (s && s.roomId === roomId) {
+      if (room) {
+        const slot = this.getSlot(room, browserId);
+        if (slot !== null) {
+          s.lastPartnerId = room.players[slot === 0 ? 1 : 0];
+          s.lastLeftAt = Date.now();
+        }
+      }
+      s.roomId = null;
+    }
+  }
+
+  private async resolveRoom(roomId: string): Promise<Room | null> {
+    const local = this.rooms.get(roomId);
+    if (local) {
+      if (this.cluster) {
+        const latest = await this.cluster.getRoom(roomId);
+        if (!latest) {
+          this.rooms.delete(roomId);
+          return null;
+        }
+        local.insts = [latest.inst0, latest.inst1];
+        local.hostInst = latest.hostInst;
+      }
+      return local;
+    }
+    if (!this.cluster) return null;
+    const stored = await this.cluster.getRoom(roomId);
+    if (!stored) return null;
+    const hydrated = this.hydrateRoom(stored);
+    this.rooms.set(roomId, hydrated);
+    return hydrated;
+  }
+
+  private hydrateRoom(stored: StoredRoomData): Room {
+    let game: RoomGameState | null = null;
+    if (stored.gameJson) {
+      try {
+        game = JSON.parse(stored.gameJson) as RoomGameState;
+      } catch {
+        game = null;
+      }
+    }
+    return {
+      id: stored.id,
+      players: [stored.p0, stored.p1],
+      insts: [stored.inst0, stored.inst1],
+      countries: [stored.c0, stored.c1],
+      mood: stored.mood,
+      spoilerFree: stored.spoilerFree,
+      icebreaker: stored.icebreaker,
+      hostInst: stored.hostInst,
+      messages: [],
+      game,
+      reportedBy: new Set(),
+      disconnectTimers: [null, null],
+      createdAt: Date.now(),
+    };
+  }
+
+  private async removeFromQueue(session: ClientSession): Promise<void> {
     if (!session.queueKey) return;
-    const bucket = this.queues.get(session.queueKey);
+    const key = session.queueKey;
+    session.queueKey = null;
+
+    if (this.cluster) {
+      await this.cluster.removeFromQueue(session.browserId, key);
+      return;
+    }
+
+    const bucket = this.queues.get(key);
     if (bucket) {
       bucket.delete(session.browserId);
       if (bucket.size === 0) {
-        this.queues.delete(session.queueKey);
+        this.queues.delete(key);
       }
     }
-    session.queueKey = null;
   }
 
   private makeQueueKey(mood: MoodId, spoilerFree: boolean): string {
@@ -639,7 +1073,7 @@ export class Matchmaker {
     return null;
   }
 
-  private toChatLine(line: StoredLine, viewerId: string): ChatLine {
+  private toChatLine(line: StoredLineData, viewerId: string): ChatLine {
     return {
       id: line.id,
       sender: line.senderBrowserId === viewerId ? 'you' : 'stranger',
@@ -648,32 +1082,50 @@ export class Matchmaker {
     };
   }
 
-  private broadcastRoom(room: Room, msg: ServerMessage): void {
-    for (const id of room.players) {
-      const s = this.sessionByBrowserId.get(id);
-      if (s) this.send(s, msg);
+  private async deliverToPartner(
+    room: Room,
+    partnerSlot: PlayerSlot,
+    clusterEv: ClusterEvent,
+    directMsg: ServerMessage,
+  ): Promise<void> {
+    const partnerId = room.players[partnerSlot];
+    const localPartner = this.sessionByBrowserId.get(partnerId);
+    if (localPartner) {
+      this.send(localPartner, directMsg);
+      return;
+    }
+    if (this.cluster && room.insts[partnerSlot] !== this.cluster.instanceId) {
+      await this.cluster.publish(room.insts[partnerSlot], clusterEv);
     }
   }
 
-  private broadcastGameState(room: Room): void {
+  private async broadcastGameState(room: Room): Promise<void> {
     if (!room.game) return;
-    const s0 = this.sessionByBrowserId.get(room.players[0]);
-    const s1 = this.sessionByBrowserId.get(room.players[1]);
-    if (s0) this.send(s0, { type: 'game_state', game: toPublicGameView(room.game, 0) });
-    if (s1) this.send(s1, { type: 'game_state', game: toPublicGameView(room.game, 1) });
+    for (const slot of [0, 1] as const) {
+      const playerId = room.players[slot];
+      const view = toPublicGameView(room.game, slot);
+      const local = this.sessionByBrowserId.get(playerId);
+      if (local) {
+        this.send(local, { type: 'game_state', game: view });
+      } else if (this.cluster && room.insts[slot] !== this.cluster.instanceId) {
+        await this.cluster.publish(room.insts[slot], {
+          type: 'deliver_game_state',
+          targetBrowserId: playerId,
+          roomId: room.id,
+          game: view,
+        });
+      }
+    }
   }
 
-  private broadcastOnlineIfChanged(): void {
-    const count = this.getOnlineCount();
+  private async broadcastOnlineIfChanged(): Promise<void> {
+    const count = await this.getGlobalOnlineCount();
     if (count === this.lastBroadcastOnline) return;
     this.lastBroadcastOnline = count;
 
     const payload = JSON.stringify({ type: 'online', online: count } satisfies ServerMessage);
     for (const session of this.sessionByBrowserId.values()) {
-      if (
-        session.ws.readyState === session.ws.OPEN &&
-        session.ws.bufferedAmount < 8192
-      ) {
+      if (session.ws.readyState === session.ws.OPEN && session.ws.bufferedAmount < 8192) {
         session.ws.send(payload);
       }
     }
@@ -682,7 +1134,6 @@ export class Matchmaker {
   private send(session: ClientSession, msg: ServerMessage): void {
     if (session.ws.readyState !== session.ws.OPEN) return;
     if (session.ws.bufferedAmount > this.maxBufferedBytes) {
-      // Drop stalled connection so it cannot consume server memory
       session.ws.terminate();
       return;
     }
