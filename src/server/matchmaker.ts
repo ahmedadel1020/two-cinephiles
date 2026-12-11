@@ -79,10 +79,11 @@ export class Matchmaker {
   private queues = new Map<string, Set<string>>();
   private rooms = new Map<string, Room>();
   private roomByBrowserId = new Map<string, string>();
+  private closingRooms = new Set<string>();
   private lastPartnerInfo = new Map<string, { partnerId: string; ipHash: string; at: number }>();
 
   private readonly chatLimiter = new TokenBucketLimiter(8, 2.5);
-  private readonly skipLimiter = new TokenBucketLimiter(5, 0.5);
+  private readonly skipLimiter = new TokenBucketLimiter(12, 2);
   private readonly gameLimiter = new TokenBucketLimiter(10, 3);
 
   private lastBroadcastOnline = -1;
@@ -1054,36 +1055,52 @@ export class Matchmaker {
     initiatorId: string,
     reason: 'skipped' | 'disconnected' | 'reported',
   ): Promise<void> {
-    const room = await this.resolveRoom(roomId);
-    if (!room) return;
+    if (this.closingRooms.has(roomId)) return;
+    this.closingRooms.add(roomId);
+    try {
+      const localRoom = this.rooms.get(roomId);
+      if (localRoom) {
+        for (const timer of localRoom.disconnectTimers) {
+          if (timer) clearTimeout(timer);
+        }
+        this.rooms.delete(roomId);
+        this.clearLocalRoomFor(localRoom.players[0], roomId);
+        this.clearLocalRoomFor(localRoom.players[1], roomId);
+      }
 
-    for (const timer of room.disconnectTimers) {
-      if (timer) clearTimeout(timer);
-    }
+      const room = localRoom ?? (this.cluster ? await this.cluster.getRoom(roomId) : null);
+      if (!room) return;
 
-    this.rooms.delete(roomId);
-    const [id0, id1] = room.players;
-    this.clearLocalRoomFor(id0, roomId);
-    this.clearLocalRoomFor(id1, roomId);
+      const [id0, id1] = 'players' in room ? room.players : [room.p0, room.p1];
+      const insts: [string, string] =
+        'insts' in room ? room.insts : [room.inst0, room.inst1];
 
-    if (this.cluster) {
-      await this.cluster.deleteRoom(roomId, id0, id1);
-    }
+      if (!localRoom) {
+        this.clearLocalRoomFor(id0, roomId);
+        this.clearLocalRoomFor(id1, roomId);
+      }
 
-    const otherSlot: PlayerSlot | null = id0 === initiatorId ? 1 : id1 === initiatorId ? 0 : null;
-    if (otherSlot === null) return;
+      if (this.cluster) {
+        await this.cluster.deleteRoom(roomId, id0, id1);
+      }
 
-    const otherId = room.players[otherSlot];
-    const localPartner = this.sessionByBrowserId.get(otherId);
-    if (localPartner) {
-      this.send(localPartner, { type: 'partner_left', reason });
-    } else if (this.cluster && room.insts[otherSlot] !== this.cluster.instanceId) {
-      await this.cluster.publish(room.insts[otherSlot], {
-        type: 'partner_left',
-        targetBrowserId: otherId,
-        roomId,
-        reason,
-      });
+      const otherSlot: PlayerSlot | null = id0 === initiatorId ? 1 : id1 === initiatorId ? 0 : null;
+      if (otherSlot === null) return;
+
+      const otherId = otherSlot === 0 ? id0 : id1;
+      const localPartner = this.sessionByBrowserId.get(otherId);
+      if (localPartner) {
+        this.send(localPartner, { type: 'partner_left', reason });
+      } else if (this.cluster && insts[otherSlot] !== this.cluster.instanceId) {
+        await this.cluster.publish(insts[otherSlot], {
+          type: 'partner_left',
+          targetBrowserId: otherId,
+          roomId,
+          reason,
+        });
+      }
+    } finally {
+      this.closingRooms.delete(roomId);
     }
   }
 

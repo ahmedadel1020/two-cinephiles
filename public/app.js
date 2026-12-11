@@ -1261,9 +1261,13 @@ async function refreshOnlineCount() {
   }
 }
 
+let pendingJoin = false;
+
 function connectSocket(onOpenJoin = false) {
+  if (onOpenJoin) pendingJoin = true;
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-    if (onOpenJoin && socket.readyState === WebSocket.OPEN) {
+    if (pendingJoin && socket.readyState === WebSocket.OPEN) {
+      pendingJoin = false;
       sendWs({ type: 'join', mood: selectedMood, spoilerFree });
     }
     return;
@@ -1279,7 +1283,8 @@ function connectSocket(onOpenJoin = false) {
     wsKeepAliveTimer = setInterval(() => {
       sendWs({ type: 'ping' });
     }, 25_000);
-    if (onOpenJoin) {
+    if (pendingJoin) {
+      pendingJoin = false;
       sendWs({ type: 'join', mood: selectedMood, spoilerFree });
     }
   });
@@ -1306,6 +1311,7 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'waiting':
+        pendingJoin = false;
         showView('chat', 'wait');
         logEl.replaceChildren();
         updateScoreUi({ you: 0, stranger: 0 });
@@ -1323,6 +1329,7 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'matched':
+        pendingJoin = false;
         showView('chat', 'chat');
         logEl.replaceChildren();
         updateScoreUi(msg.scores || { you: 0, stranger: 0 });
@@ -1374,6 +1381,7 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'partner_left':
+        if (appEl.dataset.state === 'left') break;
         showView('chat', 'left');
         playOpenBtn.hidden = true;
         playStrip.hidden = true;
@@ -1468,16 +1476,25 @@ textInput.addEventListener('keydown', (e) => {
 skipBtn.addEventListener('click', () => {
   const state = appEl.dataset.state;
   if (state === 'wait') {
+    pendingJoin = false;
     sendWs({ type: 'skip' });
     showView('home', 'idle');
     return;
   }
-  if (state === 'left') {
-    sendWs({ type: 'join', mood: selectedMood, spoilerFree });
+  if (state === 'left' || state === 'chat') {
+    showView('chat', 'wait');
+    logEl.replaceChildren();
+    playStrip.hidden = true;
+    playOpenBtn.hidden = true;
+    reportBtn.hidden = true;
+    setDiscAvatar(themFlagEl, themCodeEl, '', '');
+    fromLabelEl.textContent = 'Waiting';
+    skipBtn.textContent = 'Leave';
+    setComposerEnabled(false, 'One moment');
+    connectSocket(true);
     return;
   }
-  sendWs({ type: 'skip' });
-  sendWs({ type: 'join', mood: selectedMood, spoilerFree });
+  connectSocket(true);
 });
 
 playOpenBtn.addEventListener('click', () => {

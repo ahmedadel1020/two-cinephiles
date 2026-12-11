@@ -455,4 +455,37 @@ describe('two cinephiles WebSocket server', () => {
     await c1Back.close();
     await c2.close();
   });
+
+  it('never sends duplicate partner_left when skip and join arrive back-to-back', async () => {
+    activeApp = createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'dup-skip-1111');
+    const c2 = await connectClient(wsUrl, 'dup-skip-2222');
+
+    c1.send({ type: 'join', mood: 'any', spoilerFree: true });
+    c2.send({ type: 'join', mood: 'any', spoilerFree: true });
+    await c1.waitFor((m) => m.type === 'matched');
+    await c2.waitFor((m) => m.type === 'matched');
+
+    c1.send({ type: 'skip' });
+    c1.send({ type: 'join', mood: 'any', spoilerFree: true });
+
+    await c2.waitFor((m) => m.type === 'partner_left');
+    await c1.waitFor((m) => m.type === 'waiting');
+    await new Promise((r) => setTimeout(r, 50));
+
+    const leftCount = c2.messages.filter((m) => m.type === 'partner_left').length;
+    expect(leftCount).toBe(1);
+    expect(c1.messages.some((m) => m.type === 'error')).toBe(false);
+
+    await c1.close();
+    await c2.close();
+  });
 });
