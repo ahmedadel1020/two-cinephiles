@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: two-cinephiles
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: IP_HASH_SECRET
+        generateValue: true
+      - key: MAX_CONNS_PER_IP
+        value: "6"
+      - key: MAX_GLOBAL_CONNECTIONS
+        value: "10000"
