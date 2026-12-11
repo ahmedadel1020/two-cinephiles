@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#e6e8f0" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#15151f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c0b10" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="Chat with a random cinephile somewhere in the world. No account, no names. Talk films, play movie games, or skip anytime." />
   <title>two cinephiles</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=9" />
+  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
@@ -36,7 +36,13 @@
       </button>
     </header>
 
-    <h1 class="hero-title">two<br />cinephiles</h1>
+    <div class="hero-top">
+      <div class="marquee-tag">
+        <span class="reel-dot" aria-hidden="true"></span>
+        <span>NOW SHOWING · 1-ON-1 SCREENING ROOM</span>
+      </div>
+      <h1 class="hero-title">two<br /><em>cinephiles</em></h1>
+    </div>
 
     <div id="wire">
       <canvas id="wire-canvas" aria-hidden="true"></canvas>
@@ -70,38 +76,53 @@
 
     <!-- HOME VIEW -->
     <main id="home">
+      <div class="home-main">
+        <div class="cinema-panel">
+          <p class="lead">
+            Take a seat next to a random film lover somewhere in the world. Trade hot takes, blind-rank classics, or guess the movie.
+          </p>
+
+          <div class="mood-head">Select your screening mood</div>
+          <div class="mood-bar" id="mood-grid" role="radiogroup" aria-label="Cinema mood">
+            <button type="button" class="mood-pill active" data-mood="any" aria-checked="true">🎞️ All cinema</button>
+            <button type="button" class="mood-pill" data-mood="indie" aria-checked="false">🎭 Indie &amp; A24</button>
+            <button type="button" class="mood-pill" data-mood="horror" aria-checked="false">🕯️ Horror</button>
+            <button type="button" class="mood-pill" data-mood="classics" aria-checked="false">🕵️ Classics &amp; Noir</button>
+            <button type="button" class="mood-pill" data-mood="scifi" aria-checked="false">🚀 Sci-Fi</button>
+            <button type="button" class="mood-pill" data-mood="new" aria-checked="false">🎟️ New releases</button>
+          </div>
+
+          <div class="cta-row">
+            <button type="button" id="start-btn">Start talking</button>
+            <label class="near-row" for="spoiler-toggle">
+              <button type="button" id="spoiler-toggle" class="switch" role="switch" aria-checked="true" aria-label="Spoiler-free mode">
+                <i></i>
+              </button>
+              <span id="spoiler-label">Spoiler-free</span>
+            </label>
+          </div>
+
+          <div class="game-badges" aria-label="Included in chat">
+            <span>🍿 Movie trivia</span>
+            <span>🔥 Hot takes</span>
+            <span>🎞️ Blind rank</span>
+            <span>🔍 Guess film</span>
+            <span>✂️ Rock paper</span>
+          </div>
+        </div>
+
+        <p class="small">
+          No account and no names. They only see your country and mood. Messages vanish when the chat ends. 18+ only.
+          <a href="/privacy">Privacy</a>
+        </p>
+      </div>
+
       <div id="now">
-        <canvas id="globe-canvas" width="280" height="280" aria-hidden="true"></canvas>
-        <p><b id="globe-online">0</b> cinephiles talking films right now</p>
+        <div class="lens-frame">
+          <canvas id="globe-canvas" width="280" height="280" aria-hidden="true"></canvas>
+        </div>
+        <p><b id="globe-online">0</b> cinephiles in the screening room</p>
       </div>
-
-      <p class="lead">
-        You get paired with a random cinephile somewhere in the world, and you talk movies. Not feeling it? Skip to the next one.
-      </p>
-
-      <div class="mood-bar" id="mood-grid" role="radiogroup" aria-label="Cinema mood">
-        <button type="button" class="mood-pill active" data-mood="any" aria-checked="true">All cinema</button>
-        <button type="button" class="mood-pill" data-mood="indie" aria-checked="false">Indie &amp; A24</button>
-        <button type="button" class="mood-pill" data-mood="horror" aria-checked="false">Horror</button>
-        <button type="button" class="mood-pill" data-mood="classics" aria-checked="false">Classics &amp; Noir</button>
-        <button type="button" class="mood-pill" data-mood="scifi" aria-checked="false">Sci-Fi</button>
-        <button type="button" class="mood-pill" data-mood="new" aria-checked="false">New releases</button>
-      </div>
-
-      <div class="cta-row">
-        <button type="button" id="start-btn">Start talking</button>
-        <label class="near-row" for="spoiler-toggle">
-          <button type="button" id="spoiler-toggle" class="switch" role="switch" aria-checked="true" aria-label="Spoiler-free mode">
-            <i></i>
-          </button>
-          <span id="spoiler-label">Spoiler-free</span>
-        </label>
-      </div>
-
-      <p class="small">
-        No account and no names. They see your country and mood, nothing else. Messages aren't saved. People who get reported a lot are banned. You need to be 18 or older.
-        <a href="/privacy">Privacy</a>
-      </p>
     </main>
 
     <!-- CHAT VIEW -->
@@ -216,6 +237,6 @@
     </form>
   </div>
 
-  <script type="module" src="/app.js?v=9"></script>
+  <script type="module" src="/app.js?v=10"></script>
 </body>
 </html>

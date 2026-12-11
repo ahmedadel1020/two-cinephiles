@@ -403,8 +403,9 @@ function drawWire() {
       const cx = size / 2;
       const cy = size / 2;
       const radius = 116;
-      const dotColor = getCssVar('--dim') || '#5d5f74';
-      const threadColor = getCssVar('--thread') || '#e5262b';
+      const dotColor = getCssVar('--dim') || '#9c958d';
+      const threadColor = getCssVar('--thread') || '#e13b2d';
+      const goldColor = getCssVar('--gold') || '#eab349';
 
       // Land dots
       ctx.fillStyle = dotColor;
@@ -417,11 +418,12 @@ function drawWire() {
         ctx.fill();
       }
 
-      // Animated red cinema arcs
-      ctx.strokeStyle = threadColor;
-      ctx.fillStyle = threadColor;
+      // Animated cinema arcs (crimson & marquee gold)
       ctx.lineWidth = 1.6;
       arcs.forEach(([aIdx, bIdx], i) => {
+        const arcColor = i % 2 === 0 ? threadColor : goldColor;
+        ctx.strokeStyle = arcColor;
+        ctx.fillStyle = arcColor;
         const a = hubs[aIdx];
         const b = hubs[bIdx];
         const pa = project(a, rotY, radius, cx, cy);
