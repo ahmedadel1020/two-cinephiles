@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
@@ -103,18 +103,7 @@
     </main>
 
     <!-- CHAT VIEW -->
-    <div id="log" aria-live="polite">
-      <div class="sys" id="status-banner"></div>
-      <div class="card" id="icebreaker-card" hidden>
-        <p id="icebreaker-text"></p>
-        <span class="says">You both see this prompt.</span>
-        <div class="card-foot">
-          <button type="button" class="under" id="ask-another-btn">Ask another</button>
-        </div>
-      </div>
-      <div id="game-slot"></div>
-      <div id="messages-list"></div>
-    </div>
+    <div id="log" aria-live="polite"></div>
 
     <div id="play" hidden>
       <button type="button" data-game="question">
@@ -205,6 +194,6 @@
     </form>
   </div>
 
-  <script type="module" src="/app.js?v=2"></script>
+  <script type="module" src="/app.js?v=3"></script>
 </body>
 </html>

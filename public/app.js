@@ -145,12 +145,6 @@ const spoilerLabel = document.getElementById('spoiler-label');
 const startBtn = document.getElementById('start-btn');
 
 const logEl = document.getElementById('log');
-const statusBanner = document.getElementById('status-banner');
-const icebreakerCard = document.getElementById('icebreaker-card');
-const icebreakerText = document.getElementById('icebreaker-text');
-const askAnotherBtn = document.getElementById('ask-another-btn');
-const gameSlot = document.getElementById('game-slot');
-const messagesList = document.getElementById('messages-list');
 
 const playStrip = document.getElementById('play');
 const pickerEl = document.getElementById('picker');
@@ -547,15 +541,16 @@ function appendMessage(line) {
   const div = document.createElement('div');
   div.className = line.sender === 'you' ? 'msg me' : 'msg';
   div.textContent = line.text;
-  messagesList.appendChild(div);
+  logEl.appendChild(div);
   scrollToBottom();
 }
 
-function setStatus(text, showWiden = false) {
-  statusBanner.replaceChildren();
+function appendSystem(text, showWiden = false) {
+  const sys = document.createElement('div');
+  sys.className = 'sys';
   const span = document.createElement('span');
   span.textContent = text;
-  statusBanner.appendChild(span);
+  sys.appendChild(span);
 
   if (showWiden) {
     const btn = document.createElement('button');
@@ -564,10 +559,40 @@ function setStatus(text, showWiden = false) {
     btn.textContent = 'Anyone is fine';
     btn.addEventListener('click', () => {
       sendWs({ type: 'widen' });
-      setStatus('Looking for any cinephile worldwide…', false);
+      sys.replaceChildren();
+      const s = document.createElement('span');
+      s.textContent = 'Looking for any cinephile worldwide…';
+      sys.appendChild(s);
     });
-    statusBanner.appendChild(btn);
+    sys.appendChild(btn);
   }
+
+  logEl.appendChild(sys);
+  scrollToBottom();
+}
+
+function appendIcebreakerCard(text) {
+  const card = document.createElement('div');
+  card.className = 'card';
+
+  const p = document.createElement('p');
+  p.textContent = text;
+  const says = document.createElement('span');
+  says.className = 'says';
+  says.textContent = 'You both see this prompt.';
+
+  const foot = document.createElement('div');
+  foot.className = 'card-foot';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'under';
+  btn.textContent = 'Ask another';
+  btn.addEventListener('click', () => sendWs({ type: 'next_icebreaker' }));
+  foot.appendChild(btn);
+
+  card.append(p, says, foot);
+  logEl.appendChild(card);
+  scrollToBottom();
 }
 
 function setComposerEnabled(enabled, placeholder) {
@@ -690,11 +715,13 @@ document.addEventListener('keydown', (e) => {
 
 /* GAMES RENDERER */
 function renderGame(game) {
-  gameSlot.replaceChildren();
   if (!game) return;
 
-  const card = document.createElement('div');
+  const existing = logEl.querySelector(`.card[data-game-id="${CSS.escape(game.id)}"]`);
+  const card = existing || document.createElement('div');
   card.className = 'card mine';
+  card.dataset.gameId = game.id;
+  card.replaceChildren();
 
   const eyebrow = document.createElement('div');
   eyebrow.className = 'card-eyebrow';
@@ -721,7 +748,7 @@ function renderGame(game) {
   hideBtn.type = 'button';
   hideBtn.className = 'under';
   hideBtn.textContent = 'Hide';
-  hideBtn.addEventListener('click', () => gameSlot.replaceChildren());
+  hideBtn.addEventListener('click', () => card.remove());
 
   footBtns.append(newBtn, hideBtn);
   eyebrow.append(titleSpan, footBtns);
@@ -926,8 +953,10 @@ function renderGame(game) {
     }
   }
 
-  gameSlot.appendChild(card);
-  scrollToBottom();
+  if (!existing) {
+    logEl.appendChild(card);
+    scrollToBottom();
+  }
 }
 
 /* WEBSOCKET CLIENT */
@@ -1008,9 +1037,7 @@ function connectSocket(onOpenJoin = false) {
 
       case 'waiting':
         showView('chat', 'wait');
-        messagesList.replaceChildren();
-        gameSlot.replaceChildren();
-        icebreakerCard.hidden = true;
+        logEl.replaceChildren();
         playStrip.hidden = true;
         playOpenBtn.hidden = true;
         reportBtn.hidden = true;
@@ -1018,7 +1045,7 @@ function connectSocket(onOpenJoin = false) {
         fromLabelEl.textContent = 'Waiting';
         skipBtn.textContent = 'Leave';
         setComposerEnabled(false, 'One moment');
-        setStatus(
+        appendSystem(
           `Looking for a ${MOOD_LABELS[msg.mood] || 'cinema'} fan (${msg.spoilerFree ? 'spoiler-free' : 'spoilers ok'}).`,
           msg.mood !== 'any',
         );
@@ -1026,24 +1053,22 @@ function connectSocket(onOpenJoin = false) {
 
       case 'matched':
         showView('chat', 'chat');
-        messagesList.replaceChildren();
-        gameSlot.replaceChildren();
+        logEl.replaceChildren();
         playStrip.hidden = true;
         playOpenBtn.setAttribute('aria-expanded', 'false');
         playOpenBtn.hidden = false;
         reportBtn.hidden = false;
-        icebreakerCard.hidden = false;
-        icebreakerText.textContent = msg.icebreaker;
         themCodeEl.textContent = msg.partnerCountry === 'FILM' ? '★' : msg.partnerCountry;
         fromLabelEl.textContent = msg.partnerCountry === 'FILM' ? 'Stranger' : msg.partnerCountry;
         skipBtn.textContent = 'Skip';
         setComposerEnabled(true, 'Say something');
-        setStatus(
+        appendSystem(
           msg.resumed
             ? `Back in your chat (${MOOD_LABELS[msg.mood] || 'All cinema'}).`
             : `You found someone to talk ${MOOD_LABELS[msg.mood] || 'movies'} with. Say hi, or start with this:`,
           false,
         );
+        appendIcebreakerCard(msg.icebreaker);
         if (Array.isArray(msg.recentMessages)) {
           for (const line of msg.recentMessages) appendMessage(line);
         }
@@ -1059,7 +1084,7 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'icebreaker':
-        icebreakerText.textContent = msg.text;
+        appendIcebreakerCard(msg.text);
         break;
 
       case 'game_state':
@@ -1072,7 +1097,7 @@ function connectSocket(onOpenJoin = false) {
         playStrip.hidden = true;
         skipBtn.textContent = 'Next';
         setComposerEnabled(false, 'They left');
-        setStatus(
+        appendSystem(
           msg.reason === 'disconnected'
             ? 'Their connection dropped. Press Next to find someone else.'
             : 'They skipped. Press Next to find someone else.',
@@ -1083,11 +1108,11 @@ function connectSocket(onOpenJoin = false) {
       case 'banned':
         showView('chat', 'left');
         setComposerEnabled(false, 'Banned');
-        setStatus(msg.reason || 'You have been temporarily banned.', false);
+        appendSystem(msg.reason || 'You have been temporarily banned.', false);
         break;
 
       case 'error':
-        setStatus(msg.message || 'Something went wrong.', false);
+        appendSystem(msg.message || 'Something went wrong.', false);
         break;
     }
   });
@@ -1157,10 +1182,6 @@ skipBtn.addEventListener('click', () => {
   sendWs({ type: 'join', mood: selectedMood, spoilerFree });
 });
 
-askAnotherBtn.addEventListener('click', () => {
-  sendWs({ type: 'next_icebreaker' });
-});
-
 playOpenBtn.addEventListener('click', () => {
   const open = !playStrip.hidden;
   playStrip.hidden = open;
@@ -1186,5 +1207,5 @@ reportBtn.addEventListener('click', () => {
   showView('chat', 'left');
   skipBtn.textContent = 'Next';
   setComposerEnabled(false, 'Reported');
-  setStatus('Report submitted. Press Next to find someone else.', false);
+  appendSystem('Report submitted. Press Next to find someone else.', false);
 });

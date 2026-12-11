@@ -515,12 +515,6 @@ header {
   gap: 10px;
 }
 
-#messages-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .msg {
   max-width: min(82%, 30em);
   padding: 8px 13px;
