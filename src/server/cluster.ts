@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Redis } from 'ioredis';
-import type { GameActionPayload, GameKind, MoodId, PublicGameView } from '../shared/types.js';
+import type { GameActionPayload, GameKind, MessageReaction, MoodId, PublicGameView } from '../shared/types.js';
 
 export interface StoredRoomData {
   id: string;
@@ -22,6 +22,8 @@ export interface StoredLineData {
   senderBrowserId: string;
   text: string;
   ts: number;
+  replyTo?: { id: string; senderBrowserId: string; text: string } | null;
+  reactions?: Record<string, string[]>;
 }
 
 export type ClusterMatchResult =
@@ -51,6 +53,13 @@ export type ClusterEvent =
       targetBrowserId: string;
       roomId: string;
       line: StoredLineData;
+    }
+  | {
+      type: 'deliver_reaction';
+      targetBrowserId: string;
+      roomId: string;
+      messageId: string;
+      reactionsByEmoji: Record<string, string[]>;
     }
   | {
       type: 'deliver_icebreaker';
@@ -115,6 +124,7 @@ export interface ClusterAdapter {
   getRoom(roomId: string): Promise<StoredRoomData | null>;
   updateRoomField(roomId: string, fields: Partial<Record<'inst0' | 'inst1' | 'icebreaker' | 'gameJson' | 'hostInst', string>>): Promise<void>;
   appendRoomMessage(roomId: string, line: StoredLineData): Promise<void>;
+  setRoomMessages(roomId: string, lines: StoredLineData[]): Promise<void>;
   getRoomMessages(roomId: string): Promise<StoredLineData[]>;
   deleteRoom(roomId: string, p0: string, p1: string): Promise<void>;
   publish(targetInst: string, ev: ClusterEvent): Promise<void>;
@@ -332,6 +342,15 @@ export class RedisClusterAdapter implements ClusterAdapter {
       .exec();
   }
 
+  async setRoomMessages(roomId: string, lines: StoredLineData[]): Promise<void> {
+    const key = `tc:room_msgs:${roomId}`;
+    const pipe = this.cmd.pipeline().del(key);
+    if (lines.length > 0) {
+      pipe.rpush(key, ...lines.map((l) => JSON.stringify(l))).expire(key, 3600);
+    }
+    await pipe.exec();
+  }
+
   async getRoomMessages(roomId: string): Promise<StoredLineData[]> {
     const items = await this.cmd.lrange(`tc:room_msgs:${roomId}`, 0, -1);
     return items.map((s) => JSON.parse(s) as StoredLineData);
@@ -456,6 +475,9 @@ export class InMemoryClusterHub {
         list.push(line);
         if (list.length > 30) list.shift();
         this.roomMessages.set(roomId, list);
+      },
+      setRoomMessages: async (roomId, lines) => {
+        this.roomMessages.set(roomId, [...lines]);
       },
       getRoomMessages: async (roomId) => [...(this.roomMessages.get(roomId) ?? [])],
       deleteRoom: async (roomId, p0, p1) => {

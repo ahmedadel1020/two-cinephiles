@@ -328,4 +328,70 @@ describe('two cinephiles WebSocket server', () => {
       else process.env.RENDER = prevRender;
     }
   });
+
+  it('supports replying to messages and toggling emoji reactions', async () => {
+    activeApp = createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'react-user-1111');
+    const c2 = await connectClient(wsUrl, 'react-user-2222');
+
+    c1.send({ type: 'join', mood: 'any', spoilerFree: true });
+    c2.send({ type: 'join', mood: 'any', spoilerFree: true });
+    await c1.waitFor((m) => m.type === 'matched');
+    await c2.waitFor((m) => m.type === 'matched');
+
+    c1.send({ type: 'chat', text: 'Citizen Kane or Casablanca?' });
+    const msgOn2 = await c2.waitFor(
+      (m) => m.type === 'chat' && m.line.text === 'Citizen Kane or Casablanca?',
+    );
+    if (msgOn2.type !== 'chat') throw new Error('expected chat');
+    const firstId = msgOn2.line.id;
+
+    // Reply from c2
+    c2.send({ type: 'chat', text: 'Casablanca every time', replyToId: firstId });
+    const replyOn1 = await c1.waitFor(
+      (m) => m.type === 'chat' && m.line.text === 'Casablanca every time',
+    );
+    expect(replyOn1.type).toBe('chat');
+    if (replyOn1.type === 'chat') {
+      expect(replyOn1.line.replyTo?.id).toBe(firstId);
+      expect(replyOn1.line.replyTo?.sender).toBe('you');
+    }
+
+    // React from c2, then also from c1, then toggle off from c2
+    c2.send({ type: 'react', messageId: firstId, emoji: '🔥' });
+    const r1 = await c1.waitFor((m) => m.type === 'reaction' && m.messageId === firstId);
+    expect(r1.type).toBe('reaction');
+    if (r1.type === 'reaction') {
+      expect(r1.reactions).toEqual([{ emoji: '🔥', count: 1, mine: false }]);
+    }
+
+    c1.send({ type: 'react', messageId: firstId, emoji: '🔥' });
+    const r2 = await c2.waitFor(
+      (m) => m.type === 'reaction' && m.messageId === firstId && m.reactions[0]?.count === 2,
+    );
+    expect(r2.type).toBe('reaction');
+
+    c2.send({ type: 'react', messageId: firstId, emoji: '🔥' });
+    const r3 = await c2.waitFor(
+      (m) =>
+        m.type === 'reaction' &&
+        m.messageId === firstId &&
+        m.reactions[0]?.count === 1 &&
+        m.reactions[0]?.mine === false,
+    );
+    if (r3.type === 'reaction') {
+      expect(r3.reactions).toEqual([{ emoji: '🔥', count: 1, mine: false }]);
+    }
+
+    await c1.close();
+    await c2.close();
+  });
 });

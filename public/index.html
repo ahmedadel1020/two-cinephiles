@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
@@ -169,6 +169,18 @@
       <div class="name" id="emoji-name"></div>
     </div>
 
+    <div id="reply-bar" class="reply-bar" hidden>
+      <div class="reply-bar-body">
+        <span class="reply-bar-who" id="reply-bar-who"></span>
+        <span class="reply-bar-text" id="reply-bar-text"></span>
+      </div>
+      <button type="button" id="reply-cancel" class="icon reply-cancel" aria-label="Cancel reply">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m18 6-12 12M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
     <form id="say">
       <button type="button" id="skip">Skip</button>
       <div class="field">
@@ -204,6 +216,6 @@
     </form>
   </div>
 
-  <script type="module" src="/app.js?v=6"></script>
+  <script type="module" src="/app.js?v=7"></script>
 </body>
 </html>

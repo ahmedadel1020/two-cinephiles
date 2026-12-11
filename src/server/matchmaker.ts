@@ -5,6 +5,7 @@ import type {
   ClientMessage,
   GameActionPayload,
   GameKind,
+  MessageReaction,
   MoodId,
   ServerMessage,
 } from '../shared/types.js';
@@ -342,11 +343,29 @@ export class Matchmaker {
         const other: PlayerSlot = slot === 0 ? 1 : 0;
         const otherId = room.players[other];
 
+        if (this.cluster && room.messages.length === 0) {
+          room.messages = await this.cluster.getRoomMessages(room.id);
+        }
+
+        let replyTo: StoredLineData['replyTo'] = null;
+        if (typeof msg.replyToId === 'string' && msg.replyToId) {
+          const target = room.messages.find((m) => m.id === msg.replyToId);
+          if (target) {
+            replyTo = {
+              id: target.id,
+              senderBrowserId: target.senderBrowserId,
+              text: target.text.slice(0, 120),
+            };
+          }
+        }
+
         const stored: StoredLineData = {
           id: crypto.randomUUID(),
           senderBrowserId: session.browserId,
           text: clipped,
           ts: Date.now(),
+          replyTo,
+          reactions: {},
         };
 
         room.messages.push(stored);
@@ -365,6 +384,66 @@ export class Matchmaker {
           roomId: room.id,
           line: stored,
         }, { type: 'chat', line: this.toChatLine(stored, otherId) });
+        return;
+      }
+
+      case 'react': {
+        if (!session.roomId) return;
+        if (!this.gameLimiter.allow(session.browserId)) return;
+        const messageId = typeof msg.messageId === 'string' ? msg.messageId : '';
+        const emoji = typeof msg.emoji === 'string' ? msg.emoji.trim() : '';
+        if (!messageId || !emoji || emoji.length > 12 || /\s/.test(emoji)) return;
+
+        const room = await this.resolveRoom(session.roomId);
+        if (!room) return;
+        const slot = this.getSlot(room, session.browserId);
+        if (slot === null) return;
+        const other: PlayerSlot = slot === 0 ? 1 : 0;
+        const otherId = room.players[other];
+
+        if (this.cluster && room.messages.length === 0) {
+          room.messages = await this.cluster.getRoomMessages(room.id);
+        }
+
+        const targetLine = room.messages.find((m) => m.id === messageId);
+        if (!targetLine) return;
+
+        const map = targetLine.reactions ?? (targetLine.reactions = {});
+        const existing = map[emoji] ?? [];
+        if (existing.includes(session.browserId)) {
+          const next = existing.filter((id) => id !== session.browserId);
+          if (next.length === 0) delete map[emoji];
+          else map[emoji] = next;
+        } else {
+          if (!map[emoji] && Object.keys(map).length >= 8) return;
+          map[emoji] = [...existing, session.browserId];
+        }
+
+        if (this.cluster) {
+          await this.cluster.setRoomMessages(room.id, room.messages);
+        }
+
+        this.send(session, {
+          type: 'reaction',
+          messageId,
+          reactions: this.toPublicReactions(map, session.browserId),
+        });
+        await this.deliverToPartner(
+          room,
+          other,
+          {
+            type: 'deliver_reaction',
+            targetBrowserId: otherId,
+            roomId: room.id,
+            messageId,
+            reactionsByEmoji: map,
+          },
+          {
+            type: 'reaction',
+            messageId,
+            reactions: this.toPublicReactions(map, otherId),
+          },
+        );
         return;
       }
 
@@ -581,6 +660,22 @@ export class Matchmaker {
         this.send(target, {
           type: 'chat',
           line: this.toChatLine(ev.line, target.browserId),
+        });
+        return;
+      }
+
+      case 'deliver_reaction': {
+        const target = this.sessionByBrowserId.get(ev.targetBrowserId);
+        if (!target) return;
+        const room = this.rooms.get(ev.roomId);
+        if (room) {
+          const line = room.messages.find((m) => m.id === ev.messageId);
+          if (line) line.reactions = ev.reactionsByEmoji;
+        }
+        this.send(target, {
+          type: 'reaction',
+          messageId: ev.messageId,
+          reactions: this.toPublicReactions(ev.reactionsByEmoji, target.browserId),
         });
         return;
       }
@@ -1079,12 +1174,38 @@ export class Matchmaker {
     return null;
   }
 
+  private toPublicReactions(
+    map: Record<string, string[]> | undefined,
+    viewerId: string,
+  ): MessageReaction[] {
+    if (!map) return [];
+    const list: MessageReaction[] = [];
+    for (const [emoji, users] of Object.entries(map)) {
+      if (users.length > 0) {
+        list.push({
+          emoji,
+          count: users.length,
+          mine: users.includes(viewerId),
+        });
+      }
+    }
+    return list;
+  }
+
   private toChatLine(line: StoredLineData, viewerId: string): ChatLine {
     return {
       id: line.id,
       sender: line.senderBrowserId === viewerId ? 'you' : 'stranger',
       text: line.text,
       ts: line.ts,
+      replyTo: line.replyTo
+        ? {
+            id: line.replyTo.id,
+            sender: line.replyTo.senderBrowserId === viewerId ? 'you' : 'stranger',
+            text: line.replyTo.text,
+          }
+        : null,
+      reactions: this.toPublicReactions(line.reactions, viewerId),
     };
   }
 

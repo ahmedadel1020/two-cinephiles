@@ -156,6 +156,10 @@ const emojiGrid = document.getElementById('emoji-grid');
 const emojiNameEl = document.getElementById('emoji-name');
 
 const sayForm = document.getElementById('say');
+const replyBarEl = document.getElementById('reply-bar');
+const replyBarWhoEl = document.getElementById('reply-bar-who');
+const replyBarTextEl = document.getElementById('reply-bar-text');
+const replyCancelBtn = document.getElementById('reply-cancel');
 const skipBtn = document.getElementById('skip');
 const textInput = document.getElementById('text');
 const smileBtn = document.getElementById('smile');
@@ -551,11 +555,160 @@ function autoResizeInput() {
 }
 textInput.addEventListener('input', autoResizeInput);
 
+let activeReply = null;
+const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '🍿', '💀', '👏'];
+
+function setActiveReply(line) {
+  if (!line || textInput.disabled) {
+    activeReply = null;
+    replyBarEl.hidden = true;
+    return;
+  }
+  activeReply = { id: line.id, sender: line.sender, text: line.text };
+  replyBarWhoEl.textContent = `Replying to ${line.sender === 'you' ? 'yourself' : 'stranger'}`;
+  replyBarTextEl.textContent = line.text;
+  replyBarEl.hidden = false;
+  textInput.focus();
+}
+
+replyCancelBtn.addEventListener('click', () => setActiveReply(null));
+
+function renderReactionsList(container, messageId, reactions) {
+  container.replaceChildren();
+  if (!Array.isArray(reactions) || reactions.length === 0) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+  for (const r of reactions) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `react-pill${r.mine ? ' mine' : ''}`;
+    pill.textContent = r.count > 1 ? `${r.emoji} ${r.count}` : r.emoji;
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!textInput.disabled) {
+        sendWs({ type: 'react', messageId, emoji: r.emoji });
+      }
+    });
+    container.appendChild(pill);
+  }
+}
+
 function appendMessage(line) {
-  const div = document.createElement('div');
-  div.className = line.sender === 'you' ? 'msg me' : 'msg';
-  div.textContent = line.text;
-  logEl.appendChild(div);
+  const row = document.createElement('div');
+  row.className = `msg-row${line.sender === 'you' ? ' me' : ''}`;
+  row.dataset.msgId = line.id;
+
+  const main = document.createElement('div');
+  main.className = 'msg-main';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg';
+
+  if (line.replyTo) {
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'msg-quote';
+    const qWho = document.createElement('span');
+    qWho.className = 'msg-quote-who';
+    qWho.textContent = line.replyTo.sender === 'you' ? 'You' : 'Stranger';
+    const qText = document.createElement('span');
+    qText.className = 'msg-quote-text';
+    qText.textContent = line.replyTo.text;
+    quote.append(qWho, qText);
+    quote.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetRow = logEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(line.replyTo.id)}"]`);
+      const targetBubble = targetRow?.querySelector('.msg');
+      if (targetBubble) {
+        targetBubble.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetBubble.classList.add('flash');
+        setTimeout(() => targetBubble.classList.remove('flash'), 900);
+      }
+    });
+    bubble.appendChild(quote);
+  }
+
+  const textNode = document.createElement('span');
+  textNode.textContent = line.text;
+  bubble.appendChild(textNode);
+
+  const actions = document.createElement('div');
+  actions.className = 'msg-actions';
+
+  const reactBtn = document.createElement('button');
+  reactBtn.type = 'button';
+  reactBtn.className = 'msg-act';
+  reactBtn.title = 'React';
+  reactBtn.setAttribute('aria-label', 'React to message');
+  reactBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>';
+
+  const replyBtn = document.createElement('button');
+  replyBtn.type = 'button';
+  replyBtn.className = 'msg-act';
+  replyBtn.title = 'Reply';
+  replyBtn.setAttribute('aria-label', 'Reply to message');
+  replyBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+
+  actions.append(reactBtn, replyBtn);
+  main.append(bubble, actions);
+  row.appendChild(main);
+
+  const reactBar = document.createElement('div');
+  reactBar.className = 'react-bar';
+  reactBar.hidden = true;
+  for (const emoji of QUICK_REACTIONS) {
+    const choice = document.createElement('button');
+    choice.type = 'button';
+    choice.className = 'react-choice';
+    choice.textContent = emoji;
+    choice.addEventListener('click', (e) => {
+      e.stopPropagation();
+      reactBar.hidden = true;
+      row.classList.remove('actions-open');
+      if (!textInput.disabled) {
+        sendWs({ type: 'react', messageId: line.id, emoji });
+      }
+    });
+    reactBar.appendChild(choice);
+  }
+  row.appendChild(reactBar);
+
+  const reactsBox = document.createElement('div');
+  reactsBox.className = 'msg-reacts';
+  renderReactionsList(reactsBox, line.id, line.reactions);
+  row.appendChild(reactsBox);
+
+  reactBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (textInput.disabled) return;
+    const willOpen = reactBar.hidden;
+    for (const bar of logEl.querySelectorAll('.react-bar')) bar.hidden = true;
+    reactBar.hidden = !willOpen;
+  });
+
+  replyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    reactBar.hidden = true;
+    row.classList.remove('actions-open');
+    setActiveReply(line);
+  });
+
+  bubble.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (textInput.disabled) return;
+    const isOpen = row.classList.contains('actions-open');
+    for (const r of logEl.querySelectorAll('.msg-row.actions-open')) {
+      r.classList.remove('actions-open');
+    }
+    for (const bar of logEl.querySelectorAll('.react-bar')) bar.hidden = true;
+    if (!isOpen) row.classList.add('actions-open');
+  });
+
+  logEl.appendChild(row);
   scrollToBottom();
 }
 
@@ -616,6 +769,7 @@ function setComposerEnabled(enabled, placeholder) {
   textInput.placeholder = placeholder;
   if (!enabled) {
     closePicker();
+    setActiveReply(null);
   } else if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     textInput.focus();
   }
@@ -1182,6 +1336,15 @@ function connectSocket(onOpenJoin = false) {
         if (msg.line.sender === 'stranger') playChime(520);
         break;
 
+      case 'reaction': {
+        const targetRow = logEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(msg.messageId)}"]`);
+        const reactsBox = targetRow?.querySelector('.msg-reacts');
+        if (reactsBox) {
+          renderReactionsList(reactsBox, msg.messageId, msg.reactions);
+        }
+        break;
+      }
+
       case 'icebreaker':
         appendIcebreakerCard(msg.text);
         break;
@@ -1253,10 +1416,26 @@ sayForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = textInput.value.trim();
   if (!text) return;
-  sendWs({ type: 'chat', text });
+  const payload = { type: 'chat', text };
+  if (activeReply) payload.replyToId = activeReply.id;
+  sendWs(payload);
   textInput.value = '';
+  setActiveReply(null);
   autoResizeInput();
   closePicker();
+});
+
+document.addEventListener('click', () => {
+  for (const r of logEl.querySelectorAll('.msg-row.actions-open')) {
+    r.classList.remove('actions-open');
+  }
+  for (const bar of logEl.querySelectorAll('.react-bar')) bar.hidden = true;
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && activeReply) {
+    setActiveReply(null);
+  }
 });
 
 textInput.addEventListener('keydown', (e) => {

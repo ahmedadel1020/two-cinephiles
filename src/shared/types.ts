@@ -2,11 +2,25 @@ export type MoodId = 'any' | 'indie' | 'horror' | 'classics' | 'scifi' | 'new';
 
 export type GameKind = 'hottake' | 'trivia' | 'rank' | 'guess' | 'rps';
 
+export interface ChatReplyRef {
+  id: string;
+  sender: 'you' | 'stranger';
+  text: string;
+}
+
+export interface MessageReaction {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
 export interface ChatLine {
   id: string;
   sender: 'you' | 'stranger' | 'system';
   text: string;
   ts: number;
+  replyTo?: ChatReplyRef | null;
+  reactions?: MessageReaction[];
 }
 
 export type GameActionPayload =
@@ -75,7 +89,8 @@ export type PublicGameView =
 export type ClientMessage =
   | { type: 'join'; mood?: MoodId; spoilerFree?: boolean }
   | { type: 'widen' }
-  | { type: 'chat'; text: string }
+  | { type: 'chat'; text: string; replyToId?: string }
+  | { type: 'react'; messageId: string; emoji: string }
   | { type: 'skip' }
   | { type: 'next_icebreaker' }
   | { type: 'report'; reason?: string }
@@ -99,6 +114,7 @@ export type ServerMessage =
       activeGame?: PublicGameView | null;
     }
   | { type: 'chat'; line: ChatLine }
+  | { type: 'reaction'; messageId: string; reactions: MessageReaction[] }
   | { type: 'icebreaker'; text: string }
   | { type: 'game_state'; game: PublicGameView }
   | { type: 'partner_left'; reason: 'skipped' | 'disconnected' | 'reported' }
