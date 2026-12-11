@@ -744,6 +744,7 @@ function renderGame(game) {
     trivia: 'Movie trivia',
     rank: 'Blind ranking',
     guess: 'Guess the film',
+    rps: 'Rock paper scissors',
   };
   const titleSpan = document.createElement('span');
   titleSpan.textContent = labels[game.kind] || 'Game';
@@ -965,6 +966,51 @@ function renderGame(game) {
             : 'Answer revealed.';
       card.appendChild(says);
     }
+  } else if (game.kind === 'rps') {
+    const p = document.createElement('p');
+    p.textContent = 'Rock, Paper, Scissors';
+    card.appendChild(p);
+
+    const choices = [
+      ['rock', '🪨 Rock'],
+      ['paper', '📄 Paper'],
+      ['scissors', '✂️ Scissors'],
+    ];
+    const labelOf = Object.fromEntries(choices);
+
+    const actions = document.createElement('div');
+    actions.className = 'game-actions';
+    for (const [val, label] of choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      let cls = 'game-btn';
+      if (game.revealed && game.myPick === val) {
+        cls += game.outcome === 'win' ? ' correct' : game.outcome === 'lose' ? ' wrong' : ' selected';
+      } else if (game.myPick === val) {
+        cls += ' selected';
+      }
+      btn.className = cls;
+      btn.textContent = label;
+      btn.disabled = game.revealed;
+      btn.addEventListener('click', () =>
+        sendWs({ type: 'game_action', action: { type: 'rps_pick', choice: val } }),
+      );
+      actions.appendChild(btn);
+    }
+    card.appendChild(actions);
+
+    const says = document.createElement('span');
+    says.className = 'says';
+    if (game.revealed) {
+      const resultText =
+        game.outcome === 'win' ? 'You win!' : game.outcome === 'lose' ? 'They win!' : 'Tie!';
+      says.textContent = `${resultText} You: ${labelOf[game.myPick]} · Them: ${labelOf[game.partnerPick]}`;
+    } else if (game.myPick) {
+      says.textContent = game.partnerPicked ? 'Revealing…' : 'Locked in. Waiting for them…';
+    } else {
+      says.textContent = game.partnerPicked ? 'They already picked!' : 'Pick your move secretly.';
+    }
+    card.appendChild(says);
   }
 
   if (!existing) {

@@ -1,6 +1,6 @@
 export type MoodId = 'any' | 'indie' | 'horror' | 'classics' | 'scifi' | 'new';
 
-export type GameKind = 'hottake' | 'trivia' | 'rank' | 'guess';
+export type GameKind = 'hottake' | 'trivia' | 'rank' | 'guess' | 'rps';
 
 export interface ChatLine {
   id: string;
@@ -15,7 +15,8 @@ export type GameActionPayload =
   | { type: 'rank_place'; slot: number }
   | { type: 'guess_submit'; guess: string }
   | { type: 'guess_clue' }
-  | { type: 'guess_reveal' };
+  | { type: 'guess_reveal' }
+  | { type: 'rps_pick'; choice: 'rock' | 'paper' | 'scissors' };
 
 export type PublicGameView =
   | {
@@ -60,6 +61,15 @@ export type PublicGameView =
       solvedBy: 'you' | 'stranger' | 'revealed' | null;
       answer: string | null;
       lastWrongGuess: string | null;
+    }
+  | {
+      kind: 'rps';
+      id: string;
+      myPick: 'rock' | 'paper' | 'scissors' | null;
+      partnerPicked: boolean;
+      partnerPick: 'rock' | 'paper' | 'scissors' | null;
+      outcome: 'win' | 'lose' | 'tie' | null;
+      revealed: boolean;
     };
 
 export type ClientMessage =

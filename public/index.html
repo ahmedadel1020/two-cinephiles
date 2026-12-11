@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
@@ -147,6 +147,14 @@
         </svg>
         <span>Guess film</span>
       </button>
+      <button type="button" data-game="rps">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="10" cy="22" r="3" />
+          <circle cx="22" cy="22" r="3" />
+          <path class="a" d="M12.2 19.8 22 7M19.8 19.8 10 7" />
+        </svg>
+        <span>Rock paper</span>
+      </button>
     </div>
 
     <div id="picker" role="dialog" aria-label="Emoji picker" hidden>
@@ -196,6 +204,6 @@
     </form>
   </div>
 
-  <script type="module" src="/app.js?v=5"></script>
+  <script type="module" src="/app.js?v=6"></script>
 </body>
 </html>

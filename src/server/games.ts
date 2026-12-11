@@ -38,6 +38,11 @@ export type RoomGameState =
       attempts: number;
       solvedBy: PlayerSlot | 'revealed' | null;
       lastWrongGuess: string | null;
+    }
+  | {
+      kind: 'rps';
+      id: string;
+      picks: [null | 'rock' | 'paper' | 'scissors', null | 'rock' | 'paper' | 'scissors'];
     };
 
 export function createGameState(kind: GameKind): RoomGameState {
@@ -90,6 +95,12 @@ export function createGameState(kind: GameKind): RoomGameState {
         lastWrongGuess: null,
       };
     }
+    case 'rps':
+      return {
+        kind: 'rps',
+        id,
+        picks: [null, null],
+      };
   }
 }
 
@@ -170,7 +181,31 @@ export function applyGameAction(
     }
   }
 
+  if (state.kind === 'rps' && action.type === 'rps_pick') {
+    if (state.picks[0] !== null && state.picks[1] !== null) return false;
+    if (action.choice !== 'rock' && action.choice !== 'paper' && action.choice !== 'scissors') {
+      return false;
+    }
+    state.picks[slot] = action.choice;
+    return true;
+  }
+
   return false;
+}
+
+function rpsOutcome(
+  mine: 'rock' | 'paper' | 'scissors',
+  theirs: 'rock' | 'paper' | 'scissors',
+): 'win' | 'lose' | 'tie' {
+  if (mine === theirs) return 'tie';
+  if (
+    (mine === 'rock' && theirs === 'scissors') ||
+    (mine === 'paper' && theirs === 'rock') ||
+    (mine === 'scissors' && theirs === 'paper')
+  ) {
+    return 'win';
+  }
+  return 'lose';
 }
 
 export function toPublicGameView(state: RoomGameState, viewerSlot: PlayerSlot): PublicGameView {
@@ -238,6 +273,20 @@ export function toPublicGameView(state: RoomGameState, viewerSlot: PlayerSlot): 
         solvedBy,
         answer: finished ? state.title : null,
         lastWrongGuess: state.lastWrongGuess,
+      };
+    }
+    case 'rps': {
+      const myPick = state.picks[viewerSlot];
+      const theirPick = state.picks[other];
+      const revealed = myPick !== null && theirPick !== null;
+      return {
+        kind: 'rps',
+        id: state.id,
+        myPick,
+        partnerPicked: theirPick !== null,
+        partnerPick: revealed ? theirPick : null,
+        outcome: revealed ? rpsOutcome(myPick, theirPick) : null,
+        revealed,
       };
     }
   }

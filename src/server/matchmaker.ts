@@ -396,7 +396,13 @@ export class Matchmaker {
         if (!session.roomId) return;
         if (!this.gameLimiter.allow(session.browserId)) return;
         const kind = msg.kind;
-        if (kind !== 'hottake' && kind !== 'trivia' && kind !== 'rank' && kind !== 'guess') {
+        if (
+          kind !== 'hottake' &&
+          kind !== 'trivia' &&
+          kind !== 'rank' &&
+          kind !== 'guess' &&
+          kind !== 'rps'
+        ) {
           return;
         }
         const room = await this.resolveRoom(session.roomId);

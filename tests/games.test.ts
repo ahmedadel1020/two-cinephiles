@@ -103,4 +103,27 @@ describe('cinephile games engine', () => {
       expect(new Set(deck).size).toBe(5);
     }
   });
+
+  it('plays rock paper scissors secretly until both pick, then computes outcome', () => {
+    const state = createGameState('rps');
+    expect(applyGameAction(state, 0, { type: 'rps_pick', choice: 'rock' })).toBe(true);
+
+    const before0 = toPublicGameView(state, 0);
+    const before1 = toPublicGameView(state, 1);
+    if (before0.kind === 'rps' && before1.kind === 'rps') {
+      expect(before0.revealed).toBe(false);
+      expect(before1.partnerPicked).toBe(true);
+      expect(before1.partnerPick).toBeNull();
+    }
+
+    expect(applyGameAction(state, 1, { type: 'rps_pick', choice: 'scissors' })).toBe(true);
+    const after0 = toPublicGameView(state, 0);
+    const after1 = toPublicGameView(state, 1);
+    if (after0.kind === 'rps' && after1.kind === 'rps') {
+      expect(after0.revealed).toBe(true);
+      expect(after0.outcome).toBe('win');
+      expect(after1.outcome).toBe('lose');
+      expect(after0.partnerPick).toBe('scissors');
+    }
+  });
 });
