@@ -3,151 +3,206 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="description" content="Anonymous 1-on-1 movie discussion for cinephiles. No accounts, no names. Talk films, play movie trivia, blind-rank classics, or skip anytime." />
-  <title>two cinephiles — talk movies with a stranger</title>
+  <meta name="theme-color" content="#e6e8f0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#15151f" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Chat with a random cinephile somewhere in the world. No account, no names. Talk films, play movie games, or skip anytime." />
+  <title>two cinephiles</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div id="app" data-view="home" data-state="idle">
-    <header class="topbar">
-      <div class="brand-group">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand">two cinephiles</span>
-      </div>
-      <div class="top-meta">
-        <span class="online-pill" id="online-pill"><span id="online-count">0</span> online</span>
-        <button type="button" class="ghost-btn" id="theme-btn" title="Switch color theme">Theme: Auto</button>
-        <button type="button" class="ghost-btn" id="sound-btn" aria-pressed="true" title="Toggle notification sound">Sound: On</button>
-      </div>
+    <header>
+      <a href="/" id="go-home" class="mark">two cinephiles</a>
+      <span class="online" id="online-wrap">
+        <i aria-hidden="true"></i>
+        <b id="online-count">0</b> online
+      </span>
+      <button type="button" class="icon" id="sound-btn" aria-pressed="true" aria-label="Toggle notification sound" title="Toggle sound">
+        <svg id="sound-icon-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="sound-icon-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="m22 9-6 6" />
+          <path d="m16 9 6 6" />
+        </svg>
+      </button>
     </header>
 
+    <h1 class="hero-title">two<br />cinephiles</h1>
+
+    <div id="wire">
+      <canvas id="wire-canvas" aria-hidden="true"></canvas>
+      <div class="end you">
+        <span class="disc" id="you-disc">
+          <span class="disc-code" id="you-code">YOU</span>
+        </span>
+        <span class="line">
+          <span class="who" id="you-label">You</span>
+          <button type="button" id="play-open" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="4" />
+              <path d="M6 12h4M8 10v4M15 11h.01M18 13h.01" />
+            </svg>
+            Games
+          </button>
+        </span>
+      </div>
+      <div class="end them">
+        <span class="disc" id="them-disc">
+          <span class="disc-code" id="them-code"></span>
+        </span>
+        <span class="line">
+          <button type="button" class="under" id="report-btn" hidden>Report</button>
+          <span class="who" id="from-label">Stranger</span>
+        </span>
+      </div>
+    </div>
+
     <!-- HOME VIEW -->
-    <section id="home-view" class="panel home-panel">
-      <div class="hero-wire" aria-hidden="true">
-        <div class="seat-disc you-disc">YOU</div>
-        <div class="beam-line"></div>
-        <div class="seat-disc stranger-disc">?</div>
+    <main id="home">
+      <div id="now">
+        <canvas id="globe-canvas" width="280" height="280" aria-hidden="true"></canvas>
+        <p><b id="globe-online">0</b> cinephiles talking films right now</p>
       </div>
 
-      <h1>Talk movies with a random cinephile.</h1>
-      <p class="subtitle">
-        Get paired 1-on-1 with another film lover somewhere in the world. Debate hot takes, blind-rank classics, or guess the film. Not feeling it? Skip to the next seat.
+      <p class="lead">
+        You get paired with a random cinephile somewhere in the world, and you talk movies. Not feeling it? Skip to the next one.
       </p>
 
-      <div class="feature-pills" aria-label="Included games">
-        <span class="feature-pill">🎬 Hot Takes</span>
-        <span class="feature-pill">🍿 Movie Trivia</span>
-        <span class="feature-pill">🎞️ Blind Ranking</span>
-        <span class="feature-pill">🔍 Guess the Film</span>
+      <div class="mood-bar" id="mood-grid" role="radiogroup" aria-label="Cinema mood">
+        <button type="button" class="mood-pill active" data-mood="any" aria-checked="true">All cinema</button>
+        <button type="button" class="mood-pill" data-mood="indie" aria-checked="false">Indie &amp; A24</button>
+        <button type="button" class="mood-pill" data-mood="horror" aria-checked="false">Horror</button>
+        <button type="button" class="mood-pill" data-mood="classics" aria-checked="false">Classics &amp; Noir</button>
+        <button type="button" class="mood-pill" data-mood="scifi" aria-checked="false">Sci-Fi</button>
+        <button type="button" class="mood-pill" data-mood="new" aria-checked="false">New releases</button>
       </div>
 
-      <div class="controls-card">
-        <div class="control-label">Pick a cinema mood</div>
-        <div class="mood-grid" id="mood-grid" role="radiogroup" aria-label="Cinema mood">
-          <button type="button" class="mood-chip active" data-mood="any" aria-checked="true">All Cinema</button>
-          <button type="button" class="mood-chip" data-mood="indie" aria-checked="false">Indie &amp; A24</button>
-          <button type="button" class="mood-chip" data-mood="horror" aria-checked="false">Horror &amp; Thriller</button>
-          <button type="button" class="mood-chip" data-mood="classics" aria-checked="false">Classics &amp; Noir</button>
-          <button type="button" class="mood-chip" data-mood="scifi" aria-checked="false">Sci-Fi &amp; Mind-Benders</button>
-          <button type="button" class="mood-chip" data-mood="new" aria-checked="false">New Releases</button>
-        </div>
-
-        <div class="toggle-row">
-          <label class="switch-label" for="spoiler-toggle">
-            <input type="checkbox" id="spoiler-toggle" checked />
-            <span class="switch-track"></span>
-            <span>Spoiler-free mode</span>
-          </label>
-          <span class="hint-text" id="spoiler-hint">Keep major endings safe</span>
-        </div>
-
-        <button type="button" id="start-btn" class="primary-btn">Start talking</button>
+      <div class="cta-row">
+        <button type="button" id="start-btn">Start talking</button>
+        <label class="near-row" for="spoiler-toggle">
+          <button type="button" id="spoiler-toggle" class="switch" role="switch" aria-checked="true" aria-label="Spoiler-free mode">
+            <i></i>
+          </button>
+          <span id="spoiler-label">Spoiler-free</span>
+        </label>
       </div>
 
-      <footer class="home-footer">
-        No account and no names. Messages aren't saved. 18+ only.
+      <p class="small">
+        No account and no names. They see your country and mood, nothing else. Messages aren't saved. People who get reported a lot are banned. You need to be 18 or older.
         <a href="/privacy">Privacy</a>
-      </footer>
-    </section>
+      </p>
+    </main>
 
     <!-- CHAT VIEW -->
-    <section id="chat-view" class="panel chat-panel" hidden>
-      <div class="wire-bar" id="wire-bar">
-        <div class="seat-meta">
-          <span class="seat-badge you-badge" id="you-badge">You</span>
-          <button type="button" class="games-pill" id="games-toggle" hidden>Games</button>
-        </div>
-
-        <div class="wire-track" aria-hidden="true">
-          <div class="wire-fill" id="wire-fill"></div>
-        </div>
-
-        <div class="seat-meta right">
-          <span class="seat-badge stranger-badge" id="stranger-badge">Waiting…</span>
-          <button type="button" class="report-btn" id="report-btn" hidden>Report</button>
+    <div id="log" aria-live="polite">
+      <div class="sys" id="status-banner"></div>
+      <div class="card" id="icebreaker-card" hidden>
+        <p id="icebreaker-text"></p>
+        <span class="says">You both see this prompt.</span>
+        <div class="card-foot">
+          <button type="button" class="under" id="ask-another-btn">Ask another</button>
         </div>
       </div>
+      <div id="game-slot"></div>
+      <div id="messages-list"></div>
+    </div>
 
-      <div class="games-drawer" id="games-drawer" hidden>
-        <button type="button" class="game-choice" data-game="hottake">🎬 Hot Takes</button>
-        <button type="button" class="game-choice" data-game="trivia">🍿 Movie Trivia</button>
-        <button type="button" class="game-choice" data-game="rank">🎞️ Blind Ranking</button>
-        <button type="button" class="game-choice" data-game="guess">🔍 Guess the Film</button>
+    <div id="play" hidden>
+      <button type="button" data-game="question">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="11" />
+          <path class="a" d="M12.8 12.6a3.3 3.3 0 0 1 6.3 1.2c0 2.1-3.1 2.5-3.1 4.4" />
+          <circle class="f" cx="16" cy="21.5" r="1.2" />
+        </svg>
+        <span>Question</span>
+      </button>
+      <button type="button" data-game="hottake">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path class="a" d="M16 5c2.2 3.8 6 6.2 6 11a6 6 0 1 1-12 0c0-2.5 1.1-4.8 2.5-6.6.4 1.6 1.5 2.5 2.5 2.6-.2-2.4.2-4.7 1-7Z" />
+          <path d="M9 26h14" />
+        </svg>
+        <span>Hot takes</span>
+      </button>
+      <button type="button" data-game="trivia">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="6" y="7" width="20" height="18" rx="4" />
+          <path class="a" d="m13 13 7 3-7 3v-6Z" />
+        </svg>
+        <span>Trivia</span>
+      </button>
+      <button type="button" data-game="rank">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M7 10h18M7 16h18M7 22h18" />
+          <circle class="f" cx="11" cy="10" r="2" />
+          <circle class="f" cx="20" cy="16" r="2" />
+          <circle class="f" cx="14" cy="22" r="2" />
+        </svg>
+        <span>Blind rank</span>
+      </button>
+      <button type="button" data-game="guess">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="14" cy="14" r="7" />
+          <path class="a" d="m19.5 19.5 6 6" />
+          <path d="M12 14h4M14 12v4" />
+        </svg>
+        <span>Guess film</span>
+      </button>
+    </div>
+
+    <div id="picker" role="dialog" aria-label="Emoji picker" hidden>
+      <input
+        type="search"
+        id="find"
+        placeholder="Search emoji"
+        autocomplete="off"
+      />
+      <nav id="emoji-tabs" role="tablist"></nav>
+      <div class="grid" id="emoji-grid"></div>
+      <div class="name" id="emoji-name"></div>
+    </div>
+
+    <form id="say">
+      <button type="button" id="skip">Skip</button>
+      <div class="field">
+        <textarea
+          id="text"
+          rows="1"
+          maxlength="1000"
+          placeholder="One moment"
+          disabled
+        ></textarea>
+        <button
+          type="button"
+          id="smile"
+          class="icon"
+          aria-label="Emoji"
+          aria-expanded="false"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
+            <path d="M8.5 14.5a4.2 4.2 0 0 0 7 0" />
+          </svg>
+        </button>
       </div>
-
-      <div class="chat-scroll" id="chat-scroll">
-        <div class="status-banner" id="status-banner"></div>
-        <div class="icebreaker-card" id="icebreaker-card" hidden>
-          <div class="card-eyebrow">
-            <span>Shared cinema prompt</span>
-            <button type="button" class="link-btn" id="ask-another-btn">Ask another</button>
-          </div>
-          <p class="icebreaker-text" id="icebreaker-text"></p>
-        </div>
-        <div id="game-slot"></div>
-        <div class="messages-list" id="messages-list" aria-live="polite"></div>
-      </div>
-
-      <div class="composer-wrap">
-        <div class="emoji-picker" id="emoji-picker" role="dialog" aria-label="Emoji picker" hidden>
-          <div class="emoji-search-row">
-            <input
-              type="search"
-              id="emoji-search"
-              class="emoji-search"
-              placeholder="Search emoji (e.g. film, popcorn, cry, fire)…"
-              autocomplete="off"
-            />
-          </div>
-          <div class="emoji-tabs" id="emoji-tabs" role="tablist"></div>
-          <div class="emoji-grid" id="emoji-grid"></div>
-        </div>
-
-        <form class="composer" id="composer">
-          <button type="button" class="skip-btn" id="skip-btn">Skip</button>
-          <textarea
-            id="msg-input"
-            rows="1"
-            maxlength="1000"
-            placeholder="Finding a cinephile..."
-            disabled
-          ></textarea>
-          <button
-            type="button"
-            class="emoji-btn"
-            id="emoji-btn"
-            aria-label="Open emoji picker"
-            aria-expanded="false"
-            title="Insert emoji"
-            disabled
-          >
-            <span aria-hidden="true">😊</span>
-          </button>
-          <button type="submit" class="send-btn" id="send-btn" disabled>Send</button>
-        </form>
-      </div>
-    </section>
+      <button type="submit" id="send" aria-label="Send" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 19V5" />
+          <path d="m6 11 6-6 6 6" />
+        </svg>
+      </button>
+    </form>
   </div>
 
   <script type="module" src="/app.js"></script>

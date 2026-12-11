@@ -1,48 +1,43 @@
 const MOOD_LABELS = {
-  any: 'All Cinema',
+  any: 'All cinema',
   indie: 'Indie & A24',
-  horror: 'Horror & Thriller',
+  horror: 'Horror',
   classics: 'Classics & Noir',
-  scifi: 'Sci-Fi & Mind-Benders',
-  new: 'New Releases',
+  scifi: 'Sci-Fi',
+  new: 'New releases',
 };
 
 const EMOJI_CATEGORIES = [
-  {
-    id: 'recent',
-    label: '🕘',
-    title: 'Recent',
-    items: [],
-  },
+  { id: 'recent', label: '🕘', title: 'Recent', items: [] },
   {
     id: 'cinema',
     label: '🎬',
     title: 'Cinema',
     items: [
-      ['🎬', 'clapper movie film'],
+      ['🎬', 'clapper board movie film'],
       ['🍿', 'popcorn cinema snack'],
-      ['🎥', 'camera movie'],
+      ['🎥', 'movie camera'],
       ['🎞️', 'film frames strip'],
-      ['📽️', 'projector movie'],
-      ['🎭', 'theater drama masks'],
-      ['🎟️', 'ticket admission'],
+      ['📽️', 'film projector'],
+      ['🎭', 'performing arts theater masks'],
+      ['🎟️', 'admission ticket'],
       ['🎫', 'ticket'],
       ['⭐', 'star rating'],
       ['🌟', 'glowing star'],
-      ['🏆', 'trophy oscar award'],
-      ['🥇', 'gold medal first'],
-      ['📺', 'tv screen'],
-      ['🎧', 'headphones soundtrack score'],
-      ['🎼', 'music score'],
+      ['🏆', 'trophy award oscar'],
+      ['🥇', 'first place gold'],
+      ['📺', 'television'],
+      ['🎧', 'headphones soundtrack'],
+      ['🎼', 'musical score'],
       ['🕯️', 'candle horror gothic'],
-      ['🔪', 'knife slasher thriller'],
+      ['🔪', 'kitchen knife thriller'],
       ['👻', 'ghost horror'],
-      ['🛸', 'ufo scifi alien'],
+      ['🛸', 'flying saucer scifi'],
       ['🚀', 'rocket space scifi'],
       ['🕵️', 'detective noir mystery'],
       ['💔', 'broken heart tragedy'],
-      ['🥀', 'wilted flower romance drama'],
-      ['🎨', 'art cinematography'],
+      ['🥀', 'wilted flower drama'],
+      ['🎨', 'artist palette cinematography'],
     ],
   },
   {
@@ -50,30 +45,30 @@ const EMOJI_CATEGORIES = [
     label: '😀',
     title: 'Smileys',
     items: [
-      ['😀', 'grinning happy'],
-      ['😂', 'laughing tears joy'],
-      ['🤣', 'rofl laughing'],
-      ['😊', 'smiling blush'],
-      ['😍', 'heart eyes love'],
-      ['🤩', 'star struck amazed'],
-      ['😎', 'cool sunglasses'],
-      ['🤔', 'thinking hmm'],
-      ['🤨', 'raised eyebrow'],
-      ['😏', 'smirk'],
-      ['😮', 'open mouth surprised'],
-      ['🤯', 'mind blown shocked'],
-      ['😱', 'scream scared horror'],
-      ['😳', 'flushed'],
-      ['🥺', 'pleading puppy eyes'],
-      ['😭', 'crying sobbing sad'],
-      ['😢', 'cry tear'],
-      ['😤', 'angry huff'],
-      ['🙄', 'eye roll'],
-      ['😴', 'sleeping bored'],
-      ['🤢', 'nauseated gross'],
+      ['😀', 'grinning face'],
+      ['😂', 'face with tears of joy'],
+      ['🤣', 'rolling on the floor laughing'],
+      ['😊', 'smiling face with smiling eyes'],
+      ['😍', 'smiling face with heart-eyes'],
+      ['🤩', 'star-struck'],
+      ['😎', 'smiling face with sunglasses'],
+      ['🤔', 'thinking face'],
+      ['🤨', 'face with raised eyebrow'],
+      ['😏', 'smirking face'],
+      ['😮', 'face with open mouth'],
+      ['🤯', 'exploding head mind blown'],
+      ['😱', 'face screaming in fear'],
+      ['😳', 'flushed face'],
+      ['🥺', 'pleading face'],
+      ['😭', 'loudly crying face'],
+      ['😢', 'crying face'],
+      ['😤', 'face with steam from nose'],
+      ['🙄', 'face with rolling eyes'],
+      ['😴', 'sleeping face'],
+      ['🤢', 'nauseated face'],
       ['💀', 'skull dead'],
-      ['🫠', 'melting'],
-      ['🫡', 'salute respect'],
+      ['🫠', 'melting face'],
+      ['🫡', 'saluting face'],
     ],
   },
   {
@@ -81,71 +76,98 @@ const EMOJI_CATEGORIES = [
     label: '👏',
     title: 'Reactions',
     items: [
-      ['👏', 'clap applause standing ovation'],
+      ['👏', 'clapping hands applause'],
       ['🙌', 'raising hands'],
-      ['👍', 'thumbs up agree'],
-      ['👎', 'thumbs down disagree'],
-      ['🔥', 'fire peak masterpiece'],
-      ['💯', '100 agree'],
-      ['❤️', 'red heart love'],
+      ['👍', 'thumbs up'],
+      ['👎', 'thumbs down'],
+      ['🔥', 'fire peak'],
+      ['💯', 'hundred points'],
+      ['❤️', 'red heart'],
       ['🖤', 'black heart'],
       ['👀', 'eyes watching'],
-      ['🙏', 'pray please thanks'],
-      ['🤝', 'handshake deal'],
-      ['✌️', 'peace'],
+      ['🙏', 'folded hands'],
+      ['🤝', 'handshake'],
+      ['✌️', 'victory hand'],
       ['🤞', 'crossed fingers'],
-      ['🤌', 'italian hand perfection'],
+      ['🤌', 'pinched fingers perfection'],
       ['🫶', 'heart hands'],
-      ['⚡', 'lightning'],
-      ['💥', 'boom explosion action'],
-      ['❄️', 'cold'],
-      ['🚩', 'red flag'],
-      ['✅', 'check yes'],
-      ['❌', 'cross no'],
-      ['❓', 'question'],
-      ['❗', 'exclamation'],
-      ['💬', 'speech bubble'],
+      ['⚡', 'high voltage'],
+      ['💥', 'collision boom'],
+      ['❄️', 'snowflake cold'],
+      ['🚩', 'triangular flag red flag'],
+      ['✅', 'check mark'],
+      ['❌', 'cross mark'],
+      ['❓', 'question mark'],
+      ['❗', 'exclamation mark'],
+      ['💬', 'speech balloon'],
+    ],
+  },
+  {
+    id: 'world',
+    label: '🌍',
+    title: 'World & Vibes',
+    items: [
+      ['🌍', 'globe europe africa'],
+      ['🌎', 'globe americas'],
+      ['🌏', 'globe asia australia'],
+      ['🌙', 'crescent moon night'],
+      ['☀️', 'sun'],
+      ['🌧️', 'rain'],
+      ['☕', 'hot beverage coffee'],
+      ['🍷', 'wine glass'],
+      ['🍕', 'pizza'],
+      ['🕰️', 'mantelpiece clock'],
+      ['📖', 'open book script'],
+      ['✍️', 'writing hand'],
     ],
   },
 ];
 
 const appEl = document.getElementById('app');
-const homeView = document.getElementById('home-view');
-const chatView = document.getElementById('chat-view');
 const onlineCountEl = document.getElementById('online-count');
-const themeBtn = document.getElementById('theme-btn');
+const globeOnlineEl = document.getElementById('globe-online');
 const soundBtn = document.getElementById('sound-btn');
+const soundIconOn = document.getElementById('sound-icon-on');
+const soundIconOff = document.getElementById('sound-icon-off');
+
+const wireCanvas = document.getElementById('wire-canvas');
+const youCodeEl = document.getElementById('you-code');
+const youLabelEl = document.getElementById('you-label');
+const themCodeEl = document.getElementById('them-code');
+const fromLabelEl = document.getElementById('from-label');
+const playOpenBtn = document.getElementById('play-open');
+const reportBtn = document.getElementById('report-btn');
+
+const globeCanvas = document.getElementById('globe-canvas');
 const moodGrid = document.getElementById('mood-grid');
 const spoilerToggle = document.getElementById('spoiler-toggle');
-const spoilerHint = document.getElementById('spoiler-hint');
+const spoilerLabel = document.getElementById('spoiler-label');
 const startBtn = document.getElementById('start-btn');
 
-const youBadge = document.getElementById('you-badge');
-const strangerBadge = document.getElementById('stranger-badge');
-const gamesToggle = document.getElementById('games-toggle');
-const gamesDrawer = document.getElementById('games-drawer');
-const reportBtn = document.getElementById('report-btn');
-const chatScroll = document.getElementById('chat-scroll');
+const logEl = document.getElementById('log');
 const statusBanner = document.getElementById('status-banner');
 const icebreakerCard = document.getElementById('icebreaker-card');
 const icebreakerText = document.getElementById('icebreaker-text');
 const askAnotherBtn = document.getElementById('ask-another-btn');
 const gameSlot = document.getElementById('game-slot');
 const messagesList = document.getElementById('messages-list');
-const composer = document.getElementById('composer');
-const msgInput = document.getElementById('msg-input');
-const emojiBtn = document.getElementById('emoji-btn');
-const emojiPicker = document.getElementById('emoji-picker');
-const emojiSearch = document.getElementById('emoji-search');
+
+const playStrip = document.getElementById('play');
+const pickerEl = document.getElementById('picker');
+const findInput = document.getElementById('find');
 const emojiTabs = document.getElementById('emoji-tabs');
 const emojiGrid = document.getElementById('emoji-grid');
-const sendBtn = document.getElementById('send-btn');
-const skipBtn = document.getElementById('skip-btn');
+const emojiNameEl = document.getElementById('emoji-name');
+
+const sayForm = document.getElementById('say');
+const skipBtn = document.getElementById('skip');
+const textInput = document.getElementById('text');
+const smileBtn = document.getElementById('smile');
+const sendBtn = document.getElementById('send');
 
 let selectedMood = localStorage.getItem('tc_mood') || 'any';
 let spoilerFree = localStorage.getItem('tc_spoiler_free') !== 'false';
 let soundEnabled = localStorage.getItem('tc_sound') !== 'false';
-let themeMode = localStorage.getItem('tc_theme') || 'auto';
 let browserId = localStorage.getItem('tc_browser_id') || '';
 let recentEmojis = (() => {
   try {
@@ -160,32 +182,263 @@ let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 800;
 
+/* VIEWPORT HEIGHT */
 function syncViewportHeight() {
   const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   document.documentElement.style.setProperty('--h', `${h}px`);
+  drawWire();
 }
-syncViewportHeight();
 window.addEventListener('resize', syncViewportHeight);
 window.visualViewport?.addEventListener('resize', syncViewportHeight);
 
-function applyTheme() {
-  if (themeMode === 'dark' || themeMode === 'light') {
-    document.documentElement.dataset.theme = themeMode;
-  } else {
-    delete document.documentElement.dataset.theme;
-  }
-  const labels = { auto: 'Theme: Auto', dark: 'Theme: Dark', light: 'Theme: Light' };
-  themeBtn.textContent = labels[themeMode] || 'Theme: Auto';
+function getCssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
-applyTheme();
 
-themeBtn.addEventListener('click', () => {
-  const order = ['auto', 'dark', 'light'];
-  themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
-  localStorage.setItem('tc_theme', themeMode);
-  applyTheme();
-});
+/* CURVED THREAD WIRE CANVAS */
+let wireAnimPhase = 0;
+function drawWire() {
+  const rect = wireCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
 
+  const dpr = window.devicePixelRatio || 1;
+  wireCanvas.width = Math.round(rect.width * dpr);
+  wireCanvas.height = Math.round(rect.height * dpr);
+  const ctx = wireCanvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width;
+  const h = rect.height;
+  const view = appEl.dataset.view;
+  const state = appEl.dataset.state;
+  const d = view === 'home' ? 56 : 40;
+  const yStart = d / 2;
+  const xStart = d - 2;
+  const xEnd = w - d + 2;
+  const sagY = view === 'home' ? h - 14 : h - 16;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = getCssVar('--thread') || '#e5262b';
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+
+  if (view === 'chat' && state === 'wait') {
+    const progress = 0.42 + 0.08 * Math.sin(wireAnimPhase);
+    const tipX = xStart + (xEnd - xStart) * progress;
+    const tipY = yStart + (sagY - yStart) * 0.65;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(xStart, yStart);
+    ctx.quadraticCurveTo(xStart + (tipX - xStart) * 0.45, sagY, tipX, tipY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (view === 'chat' && state === 'left') {
+    const snapX = xStart + (xEnd - xStart) * 0.52;
+    const snapY = sagY - 6;
+    ctx.beginPath();
+    ctx.moveTo(xStart, yStart);
+    ctx.bezierCurveTo(
+      xStart + 36,
+      sagY + 4,
+      snapX - 36,
+      sagY - 2,
+      snapX,
+      snapY,
+    );
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(snapX, snapY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // Connected or home view: smooth hanging red thread
+  ctx.beginPath();
+  ctx.moveTo(xStart, yStart);
+  ctx.bezierCurveTo(
+    xStart + (xEnd - xStart) * 0.25,
+    sagY,
+    xStart + (xEnd - xStart) * 0.75,
+    sagY,
+    xEnd,
+    yStart,
+  );
+  ctx.stroke();
+}
+
+/* 3D DOTTED GLOBE CANVAS */
+(function initGlobe() {
+  const ctx = globeCanvas.getContext('2d');
+  if (!ctx) return;
+
+  const points = [];
+  const N = 520;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const theta = golden * i;
+    // Simple deterministic continent-like mask so globe has organic dot clusters
+    const lon = ((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const wave = Math.sin(lon * 2.1 + y * 2.6) + Math.cos(lon * 3.4 - y * 1.9);
+    if (wave > -0.25) {
+      points.push({ x: Math.cos(theta) * r, y, z: Math.sin(theta) * r });
+    }
+  }
+
+  // Cinema hubs (lat, lon in radians)
+  const hubs = [
+    [0.71, -1.29], // NYC
+    [0.59, -2.06], // LA
+    [0.9, -0.02],  // London
+    [0.85, 0.04],  // Paris
+    [0.52, 0.54],  // Cairo
+    [0.62, 2.44],  // Tokyo
+    [0.65, 2.21],  // Seoul
+    [-0.41, -0.81], // Sao Paulo
+    [0.33, 1.27],  // Mumbai
+    [0.91, 0.23],  // Berlin
+  ].map(([lat, lon]) => ({
+    x: Math.cos(lat) * Math.cos(lon),
+    y: Math.sin(lat),
+    z: Math.cos(lat) * Math.sin(lon),
+  }));
+
+  const arcs = [
+    [0, 2],
+    [1, 5],
+    [3, 4],
+    [4, 8],
+    [6, 1],
+    [7, 9],
+  ];
+
+  let rotY = 0.4;
+  let dragging = false;
+  let lastX = 0;
+
+  globeCanvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    globeCanvas.setPointerCapture(e.pointerId);
+  });
+  globeCanvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    rotY += (e.clientX - lastX) * 0.008;
+    lastX = e.clientX;
+  });
+  globeCanvas.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+  globeCanvas.addEventListener('pointercancel', () => {
+    dragging = false;
+  });
+
+  function project(p, angle, radius, cx, cy) {
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const x1 = p.x * cosA - p.z * sinA;
+    const z1 = p.x * sinA + p.z * cosA;
+    const tilt = 0.22;
+    const y2 = p.y * Math.cos(tilt) - z1 * Math.sin(tilt);
+    const z2 = p.y * Math.sin(tilt) + z1 * Math.cos(tilt);
+    return { sx: cx + x1 * radius, sy: cy - y2 * radius, z: z2 };
+  }
+
+  let tick = 0;
+  function frame() {
+    tick += 0.016;
+    if (!dragging) rotY += 0.0035;
+    if (appEl.dataset.view === 'chat' && appEl.dataset.state === 'wait') {
+      wireAnimPhase += 0.08;
+      drawWire();
+    }
+
+    if (appEl.dataset.view === 'home') {
+      const size = 280;
+      const dpr = window.devicePixelRatio || 1;
+      if (globeCanvas.width !== size * dpr) {
+        globeCanvas.width = size * dpr;
+        globeCanvas.height = size * dpr;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = 116;
+      const dotColor = getCssVar('--dim') || '#5d5f74';
+      const threadColor = getCssVar('--thread') || '#e5262b';
+
+      // Land dots
+      ctx.fillStyle = dotColor;
+      for (const p of points) {
+        const pr = project(p, rotY, radius, cx, cy);
+        if (pr.z < -0.15) continue;
+        ctx.globalAlpha = pr.z > 0 ? 0.55 + pr.z * 0.35 : 0.16;
+        ctx.beginPath();
+        ctx.arc(pr.sx, pr.sy, pr.z > 0 ? 1.55 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Animated red cinema arcs
+      ctx.strokeStyle = threadColor;
+      ctx.fillStyle = threadColor;
+      ctx.lineWidth = 1.6;
+      arcs.forEach(([aIdx, bIdx], i) => {
+        const a = hubs[aIdx];
+        const b = hubs[bIdx];
+        const pa = project(a, rotY, radius, cx, cy);
+        const pb = project(b, rotY, radius, cx, cy);
+        if (pa.z < -0.1 && pb.z < -0.1) return;
+
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        const mLen = Math.hypot(mx, my, mz) || 1;
+        const lift = 1.28;
+        const pm = project(
+          { x: (mx / mLen) * lift, y: (my / mLen) * lift, z: (mz / mLen) * lift },
+          rotY,
+          radius,
+          cx,
+          cy,
+        );
+
+        ctx.globalAlpha = 0.72 + 0.25 * Math.sin(tick * 2 + i);
+        ctx.beginPath();
+        ctx.moveTo(pa.sx, pa.sy);
+        ctx.quadraticCurveTo(pm.sx, pm.sy, pb.sx, pb.sy);
+        ctx.stroke();
+
+        if (pa.z > 0) {
+          ctx.beginPath();
+          ctx.arc(pa.sx, pa.sy, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (pb.z > 0) {
+          ctx.beginPath();
+          ctx.arc(pb.sx, pb.sy, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* SOUND */
 function playChime(freq = 660) {
   if (!soundEnabled) return;
   try {
@@ -209,8 +462,9 @@ function playChime(freq = 660) {
 }
 
 function updateSoundUi() {
-  soundBtn.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
   soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+  soundIconOn.hidden = !soundEnabled;
+  soundIconOff.hidden = soundEnabled;
 }
 updateSoundUi();
 
@@ -220,8 +474,9 @@ soundBtn.addEventListener('click', () => {
   updateSoundUi();
 });
 
+/* MOOD & SPOILER SWITCH */
 function updateMoodUi() {
-  for (const btn of moodGrid.querySelectorAll('.mood-chip')) {
+  for (const btn of moodGrid.querySelectorAll('.mood-pill')) {
     const active = btn.dataset.mood === selectedMood;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-checked', String(active));
@@ -230,51 +485,52 @@ function updateMoodUi() {
 updateMoodUi();
 
 moodGrid.addEventListener('click', (e) => {
-  const btn = e.target.closest('.mood-chip');
+  const btn = e.target.closest('.mood-pill');
   if (!btn) return;
   selectedMood = btn.dataset.mood || 'any';
   localStorage.setItem('tc_mood', selectedMood);
   updateMoodUi();
 });
 
-spoilerToggle.checked = spoilerFree;
-function updateSpoilerHint() {
-  spoilerHint.textContent = spoilerFree ? 'Keep major endings safe' : 'Spoilers welcome';
+function updateSpoilerUi() {
+  spoilerToggle.setAttribute('aria-checked', String(spoilerFree));
+  spoilerLabel.textContent = spoilerFree ? 'Spoiler-free' : 'Spoilers ok';
 }
-updateSpoilerHint();
+updateSpoilerUi();
 
-spoilerToggle.addEventListener('change', () => {
-  spoilerFree = spoilerToggle.checked;
+spoilerToggle.addEventListener('click', () => {
+  spoilerFree = !spoilerFree;
   localStorage.setItem('tc_spoiler_free', String(spoilerFree));
-  updateSpoilerHint();
+  updateSpoilerUi();
 });
 
+/* VIEW & COMPOSER HELPERS */
 function showView(view, state) {
   appEl.dataset.view = view;
   appEl.dataset.state = state;
-  homeView.hidden = view !== 'home';
-  chatView.hidden = view !== 'chat';
-  if (view !== 'chat') closeEmojiPicker();
+  if (view !== 'chat') {
+    closePicker();
+    playStrip.hidden = true;
+    playOpenBtn.setAttribute('aria-expanded', 'false');
+  }
+  requestAnimationFrame(drawWire);
 }
 
 function scrollToBottom() {
-  chatScroll.scrollTop = chatScroll.scrollHeight;
+  logEl.scrollTop = logEl.scrollHeight;
 }
 
 function autoResizeInput() {
-  msgInput.style.height = 'auto';
-  msgInput.style.height = `${Math.min(msgInput.scrollHeight, 120)}px`;
+  textInput.style.height = 'auto';
+  textInput.style.height = `${Math.min(textInput.scrollHeight, 120)}px`;
 }
-msgInput.addEventListener('input', autoResizeInput);
+textInput.addEventListener('input', autoResizeInput);
 
 function appendMessage(line) {
-  const row = document.createElement('div');
-  row.className = `msg-row ${line.sender}`;
-  const bubble = document.createElement('div');
-  bubble.className = 'msg-bubble';
-  bubble.textContent = line.text;
-  row.appendChild(bubble);
-  messagesList.appendChild(row);
+  const div = document.createElement('div');
+  div.className = line.sender === 'you' ? 'msg me' : 'msg';
+  div.textContent = line.text;
+  messagesList.appendChild(div);
   scrollToBottom();
 }
 
@@ -287,7 +543,7 @@ function setStatus(text, showWiden = false) {
   if (showWiden) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'link-btn';
+    btn.className = 'under';
     btn.textContent = 'Anyone is fine';
     btn.addEventListener('click', () => {
       sendWs({ type: 'widen' });
@@ -298,164 +554,166 @@ function setStatus(text, showWiden = false) {
 }
 
 function setComposerEnabled(enabled, placeholder) {
-  msgInput.disabled = !enabled;
+  textInput.disabled = !enabled;
   sendBtn.disabled = !enabled;
-  emojiBtn.disabled = !enabled;
-  msgInput.placeholder = placeholder;
+  smileBtn.disabled = !enabled;
+  textInput.placeholder = placeholder;
   if (!enabled) {
-    closeEmojiPicker();
+    closePicker();
   } else {
-    msgInput.focus();
+    textInput.focus();
   }
 }
 
 /* EMOJI PICKER */
-function renderEmojiPicker() {
+function renderPicker() {
   emojiTabs.replaceChildren();
   for (const cat of EMOJI_CATEGORIES) {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.className = `emoji-tab${cat.id === activeEmojiTab ? ' active' : ''}`;
-    tab.textContent = cat.label;
-    tab.title = cat.title;
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(cat.id === activeEmojiTab));
-    tab.addEventListener('click', () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = cat.label;
+    btn.title = cat.title;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-current', String(cat.id === activeEmojiTab));
+    btn.addEventListener('click', () => {
       activeEmojiTab = cat.id;
-      emojiSearch.value = '';
-      renderEmojiPicker();
+      findInput.value = '';
+      renderPicker();
     });
-    emojiTabs.appendChild(tab);
+    emojiTabs.appendChild(btn);
   }
 
-  const query = emojiSearch.value.trim().toLowerCase();
-  let list = [];
+  const query = findInput.value.trim().toLowerCase();
+  let entries = [];
   if (query) {
     for (const cat of EMOJI_CATEGORIES) {
       if (cat.id === 'recent') continue;
-      for (const [char, keywords] of cat.items) {
-        if (keywords.includes(query)) list.push(char);
+      for (const pair of cat.items) {
+        if (pair[1].includes(query)) entries.push(pair);
       }
     }
   } else if (activeEmojiTab === 'recent') {
-    list = recentEmojis;
+    entries = recentEmojis.map((c) => [c, 'recently used']);
   } else {
-    const found = EMOJI_CATEGORIES.find((c) => c.id === activeEmojiTab);
-    list = found ? found.items.map(([char]) => char) : [];
+    const cat = EMOJI_CATEGORIES.find((c) => c.id === activeEmojiTab);
+    entries = cat ? cat.items : [];
   }
 
   emojiGrid.replaceChildren();
-  if (list.length === 0) {
+  emojiNameEl.textContent = '';
+
+  if (entries.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'emoji-empty';
-    empty.textContent = query
-      ? 'No matching emoji.'
-      : 'No recent emoji yet — pick one from Cinema or Smileys!';
+    empty.className = 'empty';
+    empty.textContent = query ? 'No matching emoji' : 'No recent emoji yet';
     emojiGrid.appendChild(empty);
     return;
   }
 
-  for (const char of list) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'emoji-item';
-    item.textContent = char;
-    item.addEventListener('click', () => insertEmoji(char));
-    emojiGrid.appendChild(item);
+  for (const [char, desc] of entries) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = char;
+    btn.addEventListener('mouseenter', () => {
+      emojiNameEl.textContent = desc;
+    });
+    btn.addEventListener('click', () => insertEmoji(char));
+    emojiGrid.appendChild(btn);
   }
 }
 
 function insertEmoji(char) {
-  if (msgInput.disabled) return;
-  const start = msgInput.selectionStart ?? msgInput.value.length;
-  const end = msgInput.selectionEnd ?? msgInput.value.length;
-  const next = msgInput.value.slice(0, start) + char + msgInput.value.slice(end);
+  if (textInput.disabled) return;
+  const start = textInput.selectionStart ?? textInput.value.length;
+  const end = textInput.selectionEnd ?? textInput.value.length;
+  const next = textInput.value.slice(0, start) + char + textInput.value.slice(end);
   if (next.length <= 1000) {
-    msgInput.value = next;
-    const cursor = start + char.length;
-    msgInput.setSelectionRange(cursor, cursor);
+    textInput.value = next;
+    const pos = start + char.length;
+    textInput.setSelectionRange(pos, pos);
     autoResizeInput();
   }
   recentEmojis = [char, ...recentEmojis.filter((x) => x !== char)].slice(0, 16);
   localStorage.setItem('tc_recent_emoji', JSON.stringify(recentEmojis));
-  msgInput.focus();
+  textInput.focus();
 }
 
-function openEmojiPicker() {
-  if (emojiBtn.disabled) return;
-  emojiPicker.hidden = false;
-  emojiBtn.setAttribute('aria-expanded', 'true');
-  renderEmojiPicker();
-  emojiSearch.focus();
+function openPicker() {
+  if (smileBtn.disabled) return;
+  pickerEl.hidden = false;
+  smileBtn.setAttribute('aria-expanded', 'true');
+  renderPicker();
+  findInput.focus();
 }
 
-function closeEmojiPicker() {
-  emojiPicker.hidden = true;
-  emojiBtn.setAttribute('aria-expanded', 'false');
+function closePicker() {
+  pickerEl.hidden = true;
+  smileBtn.setAttribute('aria-expanded', 'false');
 }
 
-emojiBtn.addEventListener('click', () => {
-  if (emojiPicker.hidden) openEmojiPicker();
-  else closeEmojiPicker();
+smileBtn.addEventListener('click', () => {
+  if (pickerEl.hidden) openPicker();
+  else closePicker();
 });
 
-emojiSearch.addEventListener('input', renderEmojiPicker);
+findInput.addEventListener('input', renderPicker);
 
 document.addEventListener('click', (e) => {
-  if (emojiPicker.hidden) return;
-  if (!emojiPicker.contains(e.target) && !emojiBtn.contains(e.target)) {
-    closeEmojiPicker();
+  if (!pickerEl.hidden && !pickerEl.contains(e.target) && !smileBtn.contains(e.target)) {
+    closePicker();
   }
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !emojiPicker.hidden) {
-    closeEmojiPicker();
-    msgInput.focus();
+  if (e.key === 'Escape' && !pickerEl.hidden) {
+    closePicker();
+    textInput.focus();
   }
 });
 
+/* GAMES RENDERER */
 function renderGame(game) {
   gameSlot.replaceChildren();
   if (!game) return;
 
   const card = document.createElement('div');
-  card.className = 'game-card';
+  card.className = 'card mine';
 
   const eyebrow = document.createElement('div');
   eyebrow.className = 'card-eyebrow';
-  const titleSpan = document.createElement('span');
   const labels = {
-    hottake: '🎬 Hot Take',
-    trivia: '🍿 Movie Trivia',
-    rank: '🎞️ Blind Ranking',
-    guess: '🔍 Guess the Film',
+    hottake: 'Hot take',
+    trivia: 'Movie trivia',
+    rank: 'Blind ranking',
+    guess: 'Guess the film',
   };
+  const titleSpan = document.createElement('span');
   titleSpan.textContent = labels[game.kind] || 'Game';
 
-  const eyebrowActions = document.createElement('div');
-  eyebrowActions.className = 'eyebrow-actions';
+  const footBtns = document.createElement('span');
+  footBtns.style.display = 'inline-flex';
+  footBtns.style.gap = '12px';
 
   const newBtn = document.createElement('button');
   newBtn.type = 'button';
-  newBtn.className = 'link-btn';
+  newBtn.className = 'under';
   newBtn.textContent = 'New round';
   newBtn.addEventListener('click', () => sendWs({ type: 'game_start', kind: game.kind }));
 
   const hideBtn = document.createElement('button');
   hideBtn.type = 'button';
-  hideBtn.className = 'link-btn muted-link';
+  hideBtn.className = 'under';
   hideBtn.textContent = 'Hide';
   hideBtn.addEventListener('click', () => gameSlot.replaceChildren());
 
-  eyebrowActions.append(newBtn, hideBtn);
-  eyebrow.append(titleSpan, eyebrowActions);
+  footBtns.append(newBtn, hideBtn);
+  eyebrow.append(titleSpan, footBtns);
   card.appendChild(eyebrow);
 
   if (game.kind === 'hottake') {
-    const h = document.createElement('h3');
-    h.textContent = game.prompt;
-    card.appendChild(h);
+    const p = document.createElement('p');
+    p.textContent = game.prompt;
+    card.appendChild(p);
 
     const actions = document.createElement('div');
     actions.className = 'game-actions';
@@ -476,20 +734,20 @@ function renderGame(game) {
     }
     card.appendChild(actions);
 
-    const status = document.createElement('p');
-    status.className = 'hint-text';
+    const says = document.createElement('span');
+    says.className = 'says';
     if (game.revealed) {
-      status.textContent = `You: ${game.myVote} · Stranger: ${game.partnerVote}`;
+      says.textContent = `You: ${game.myVote} · Stranger: ${game.partnerVote}`;
     } else if (game.myVote) {
-      status.textContent = game.partnerVoted ? 'Revealing…' : 'Locked in. Waiting for stranger…';
+      says.textContent = game.partnerVoted ? 'Revealing…' : 'Locked in. Waiting for them…';
     } else {
-      status.textContent = game.partnerVoted ? 'Stranger already voted!' : 'Pick your stance secretly.';
+      says.textContent = game.partnerVoted ? 'They already picked!' : 'You both vote secretly.';
     }
-    card.appendChild(status);
+    card.appendChild(says);
   } else if (game.kind === 'trivia') {
-    const h = document.createElement('h3');
-    h.textContent = game.question;
-    card.appendChild(h);
+    const p = document.createElement('p');
+    p.textContent = game.question;
+    card.appendChild(p);
 
     const actions = document.createElement('div');
     actions.className = 'game-actions';
@@ -513,21 +771,21 @@ function renderGame(game) {
     });
     card.appendChild(actions);
 
-    const info = document.createElement('p');
-    info.className = 'hint-text';
+    const says = document.createElement('span');
+    says.className = 'says';
     if (game.revealed) {
       const pPick = game.partnerPick !== null ? game.options[game.partnerPick] : '—';
-      info.textContent = `Stranger picked: ${pPick}. ${game.fact || ''}`;
+      says.textContent = `They picked: ${pPick}. ${game.fact || ''}`;
     } else {
-      info.textContent = game.myPick !== null ? 'Waiting for stranger…' : 'Pick an answer.';
+      says.textContent = game.myPick !== null ? 'Waiting for them…' : 'Pick an answer.';
     }
-    card.appendChild(info);
+    card.appendChild(says);
   } else if (game.kind === 'rank') {
-    const h = document.createElement('h3');
-    h.textContent = game.completed
+    const p = document.createElement('p');
+    p.textContent = game.completed
       ? 'Final Rankings'
-      : `Round ${game.round}/${game.totalRounds}: Place "${game.currentItem}"`;
-    card.appendChild(h);
+      : `Round ${game.round}/${game.totalRounds}: ${game.currentItem}`;
+    card.appendChild(p);
 
     if (game.completed && game.partnerBoard) {
       const cmp = document.createElement('div');
@@ -544,7 +802,7 @@ function renderGame(game) {
 
       const hStr = document.createElement('div');
       hStr.className = 'rank-col-title';
-      hStr.textContent = 'Stranger';
+      hStr.textContent = 'Them';
       colStr.appendChild(hStr);
 
       game.myBoard.forEach((item, i) => {
@@ -566,7 +824,7 @@ function renderGame(game) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'game-btn';
-        btn.textContent = item ? `#${i + 1} ${item}` : `#${i + 1} — Tap to place here`;
+        btn.textContent = item ? `#${i + 1} ${item}` : `#${i + 1} — Place here`;
         btn.disabled = Boolean(item) || game.myBoard.filter(Boolean).length >= game.round;
         btn.addEventListener('click', () =>
           sendWs({ type: 'game_action', action: { type: 'rank_place', slot: i } }),
@@ -576,17 +834,17 @@ function renderGame(game) {
       card.appendChild(grid);
     }
   } else if (game.kind === 'guess') {
-    const h = document.createElement('h3');
-    h.textContent = game.answer ? `Answer: ${game.answer}` : 'Guess the Film';
-    card.appendChild(h);
+    const p = document.createElement('p');
+    p.textContent = game.answer ? game.answer : 'Guess the film';
+    card.appendChild(p);
 
     const cluesStack = document.createElement('div');
     cluesStack.className = 'clues-stack';
     for (const clue of game.clues) {
-      const p = document.createElement('div');
-      p.className = 'rank-slot';
-      p.textContent = clue;
-      cluesStack.appendChild(p);
+      const row = document.createElement('div');
+      row.className = 'rank-slot';
+      row.textContent = clue;
+      cluesStack.appendChild(row);
     }
     card.appendChild(cluesStack);
 
@@ -616,7 +874,7 @@ function renderGame(game) {
         const clueBtn = document.createElement('button');
         clueBtn.type = 'button';
         clueBtn.className = 'game-btn';
-        clueBtn.textContent = 'Reveal next clue';
+        clueBtn.textContent = 'Next clue';
         clueBtn.addEventListener('click', () =>
           sendWs({ type: 'game_action', action: { type: 'guess_clue' } }),
         );
@@ -625,7 +883,7 @@ function renderGame(game) {
       const giveUp = document.createElement('button');
       giveUp.type = 'button';
       giveUp.className = 'game-btn';
-      giveUp.textContent = 'Reveal answer';
+      giveUp.textContent = 'Reveal';
       giveUp.addEventListener('click', () =>
         sendWs({ type: 'game_action', action: { type: 'guess_reveal' } }),
       );
@@ -633,21 +891,21 @@ function renderGame(game) {
       card.appendChild(tools);
 
       if (game.lastWrongGuess) {
-        const miss = document.createElement('p');
-        miss.className = 'hint-text';
+        const miss = document.createElement('span');
+        miss.className = 'says';
         miss.textContent = `Not "${game.lastWrongGuess}" — try again.`;
         card.appendChild(miss);
       }
     } else {
-      const res = document.createElement('p');
-      res.className = 'hint-text';
-      res.textContent =
+      const says = document.createElement('span');
+      says.className = 'says';
+      says.textContent =
         game.solvedBy === 'you'
           ? 'You got it first!'
           : game.solvedBy === 'stranger'
-            ? 'Stranger guessed it!'
+            ? 'They guessed it first!'
             : 'Answer revealed.';
-      card.appendChild(res);
+      card.appendChild(says);
     }
   }
 
@@ -655,10 +913,17 @@ function renderGame(game) {
   scrollToBottom();
 }
 
+/* WEBSOCKET CLIENT */
 function sendWs(payload) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(payload));
   }
+}
+
+function updateOnlineCounts(n) {
+  const formatted = Number(n).toLocaleString();
+  onlineCountEl.textContent = formatted;
+  globeOnlineEl.textContent = formatted;
 }
 
 function connectSocket(onOpenJoin = false) {
@@ -692,12 +957,13 @@ function connectSocket(onOpenJoin = false) {
       case 'hello':
         browserId = msg.browserId;
         localStorage.setItem('tc_browser_id', browserId);
-        onlineCountEl.textContent = Number(msg.online).toLocaleString();
-        youBadge.textContent = `You (${msg.country})`;
+        updateOnlineCounts(msg.online);
+        youCodeEl.textContent = msg.country === 'FILM' ? 'YOU' : msg.country;
+        youLabelEl.textContent = msg.country === 'FILM' ? 'You' : `You (${msg.country})`;
         break;
 
       case 'online':
-        onlineCountEl.textContent = Number(msg.online).toLocaleString();
+        updateOnlineCounts(msg.online);
         break;
 
       case 'waiting':
@@ -705,16 +971,15 @@ function connectSocket(onOpenJoin = false) {
         messagesList.replaceChildren();
         gameSlot.replaceChildren();
         icebreakerCard.hidden = true;
-        gamesDrawer.hidden = true;
-        gamesToggle.hidden = true;
+        playStrip.hidden = true;
+        playOpenBtn.hidden = true;
         reportBtn.hidden = true;
-        strangerBadge.textContent = 'Waiting…';
-        strangerBadge.classList.remove('dimmed');
+        themCodeEl.textContent = '';
+        fromLabelEl.textContent = 'Waiting';
         skipBtn.textContent = 'Leave';
-        skipBtn.classList.remove('next-mode');
-        setComposerEnabled(false, 'One moment…');
+        setComposerEnabled(false, 'One moment');
         setStatus(
-          `Looking for a ${MOOD_LABELS[msg.mood] || 'cinema'} fan (${msg.spoilerFree ? 'spoiler-free' : 'spoilers ok'})…`,
+          `Looking for a ${MOOD_LABELS[msg.mood] || 'cinema'} fan (${msg.spoilerFree ? 'spoiler-free' : 'spoilers ok'}).`,
           msg.mood !== 'any',
         );
         break;
@@ -723,20 +988,20 @@ function connectSocket(onOpenJoin = false) {
         showView('chat', 'chat');
         messagesList.replaceChildren();
         gameSlot.replaceChildren();
-        gamesDrawer.hidden = true;
-        gamesToggle.hidden = false;
+        playStrip.hidden = true;
+        playOpenBtn.setAttribute('aria-expanded', 'false');
+        playOpenBtn.hidden = false;
         reportBtn.hidden = false;
         icebreakerCard.hidden = false;
         icebreakerText.textContent = msg.icebreaker;
-        strangerBadge.textContent = `Stranger (${msg.partnerCountry})`;
-        strangerBadge.classList.remove('dimmed');
+        themCodeEl.textContent = msg.partnerCountry === 'FILM' ? '★' : msg.partnerCountry;
+        fromLabelEl.textContent = msg.partnerCountry === 'FILM' ? 'Stranger' : msg.partnerCountry;
         skipBtn.textContent = 'Skip';
-        skipBtn.classList.remove('next-mode');
-        setComposerEnabled(true, 'Say hi or drop your Top 4…');
+        setComposerEnabled(true, 'Say something');
         setStatus(
           msg.resumed
-            ? `Back in your chat (${MOOD_LABELS[msg.mood] || 'All Cinema'}).`
-            : `Connected (${MOOD_LABELS[msg.mood] || 'All Cinema'} · ${msg.spoilerFree ? 'Spoiler-free' : 'Spoilers ok'}).`,
+            ? `Back in your chat (${MOOD_LABELS[msg.mood] || 'All cinema'}).`
+            : `You found someone to talk ${MOOD_LABELS[msg.mood] || 'movies'} with. Say hi, or start with this:`,
           false,
         );
         if (Array.isArray(msg.recentMessages)) {
@@ -762,17 +1027,15 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'partner_left':
-        appEl.dataset.state = 'left';
-        gamesToggle.hidden = true;
-        gamesDrawer.hidden = true;
-        strangerBadge.classList.add('dimmed');
+        showView('chat', 'left');
+        playOpenBtn.hidden = true;
+        playStrip.hidden = true;
         skipBtn.textContent = 'Next';
-        skipBtn.classList.add('next-mode');
         setComposerEnabled(false, 'They left');
         setStatus(
           msg.reason === 'disconnected'
-            ? 'Their connection dropped. Press Next to find another cinephile.'
-            : 'They skipped. Press Next to find another cinephile.',
+            ? 'Their connection dropped. Press Next to find someone else.'
+            : 'They skipped. Press Next to find someone else.',
           false,
         );
         break;
@@ -800,28 +1063,29 @@ function connectSocket(onOpenJoin = false) {
   });
 }
 
-// Initial passive connection for live online count & instant session restore
+// Initial connect + draw wire
 connectSocket(false);
+requestAnimationFrame(drawWire);
 
 startBtn.addEventListener('click', () => {
   showView('chat', 'wait');
   connectSocket(true);
 });
 
-composer.addEventListener('submit', (e) => {
+sayForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const text = msgInput.value.trim();
+  const text = textInput.value.trim();
   if (!text) return;
   sendWs({ type: 'chat', text });
-  msgInput.value = '';
+  textInput.value = '';
   autoResizeInput();
-  closeEmojiPicker();
+  closePicker();
 });
 
-msgInput.addEventListener('keydown', (e) => {
+textInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    composer.requestSubmit();
+    sayForm.requestSubmit();
   }
 });
 
@@ -844,23 +1108,30 @@ askAnotherBtn.addEventListener('click', () => {
   sendWs({ type: 'next_icebreaker' });
 });
 
-gamesToggle.addEventListener('click', () => {
-  gamesDrawer.hidden = !gamesDrawer.hidden;
+playOpenBtn.addEventListener('click', () => {
+  const open = !playStrip.hidden;
+  playStrip.hidden = open;
+  playOpenBtn.setAttribute('aria-expanded', String(!open));
 });
 
-gamesDrawer.addEventListener('click', (e) => {
-  const btn = e.target.closest('.game-choice');
+playStrip.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-game]');
   if (!btn) return;
-  gamesDrawer.hidden = true;
-  sendWs({ type: 'game_start', kind: btn.dataset.game });
+  playStrip.hidden = true;
+  playOpenBtn.setAttribute('aria-expanded', 'false');
+  const game = btn.dataset.game;
+  if (game === 'question') {
+    sendWs({ type: 'next_icebreaker' });
+    return;
+  }
+  sendWs({ type: 'game_start', kind: game });
 });
 
 reportBtn.addEventListener('click', () => {
   sendWs({ type: 'report' });
   reportBtn.hidden = true;
-  appEl.dataset.state = 'left';
+  showView('chat', 'left');
   skipBtn.textContent = 'Next';
-  skipBtn.classList.add('next-mode');
   setComposerEnabled(false, 'Reported');
-  setStatus('Report submitted. Press Next to find another cinephile.', false);
+  setStatus('Report submitted. Press Next to find someone else.', false);
 });
