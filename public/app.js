@@ -512,7 +512,8 @@ function connectSocket(onOpenJoin = false) {
     socket = null;
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
-      connectSocket(false);
+      const stillWaiting = appEl.dataset.view === 'chat' && appEl.dataset.state === 'wait';
+      connectSocket(stillWaiting);
     }, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 1.8, 12000);
   });
