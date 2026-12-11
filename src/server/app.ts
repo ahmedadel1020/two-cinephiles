@@ -99,10 +99,12 @@ export function createAppServer(config: ServerConfig = {}) {
   });
   const ipTracker = new IpConnectionTracker(maxConnsPerIp);
 
-  // Cache static files in memory for fast serving under 5,000+ load
-  const staticCache = new Map<string, { body: Buffer; contentType: string }>();
+  // Cache static files in memory with ETag for fast serving and instant deploy updates
+  const staticCache = new Map<string, { body: Buffer; contentType: string; etag: string }>();
 
-  async function readStatic(relPath: string): Promise<{ body: Buffer; contentType: string } | null> {
+  async function readStatic(
+    relPath: string,
+  ): Promise<{ body: Buffer; contentType: string; etag: string } | null> {
     const cached = staticCache.get(relPath);
     if (cached && process.env.NODE_ENV === 'production') {
       return cached;
@@ -114,7 +116,8 @@ export function createAppServer(config: ServerConfig = {}) {
     try {
       const body = await fs.readFile(resolved);
       const ext = path.extname(resolved);
-      const entry = { body, contentType: MIME_TYPES[ext] ?? 'application/octet-stream' };
+      const etag = `"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 16)}"`;
+      const entry = { body, contentType: MIME_TYPES[ext] ?? 'application/octet-stream', etag };
       staticCache.set(relPath, entry);
       return entry;
     } catch {
@@ -194,9 +197,18 @@ export function createAppServer(config: ServerConfig = {}) {
     if (target) {
       const asset = await readStatic(target);
       if (asset) {
+        if (req.headers['if-none-match'] === asset.etag) {
+          res.writeHead(304, {
+            ETag: asset.etag,
+            'Cache-Control': 'no-cache',
+          });
+          res.end();
+          return;
+        }
         res.writeHead(200, {
           'Content-Type': asset.contentType,
-          'Cache-Control': pathname === '/' || pathname === '/privacy' ? 'no-cache' : 'public, max-age=3600',
+          ETag: asset.etag,
+          'Cache-Control': 'no-cache',
         });
         res.end(asset.body);
         return;

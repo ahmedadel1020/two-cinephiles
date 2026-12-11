@@ -165,13 +165,29 @@ const textInput = document.getElementById('text');
 const smileBtn = document.getElementById('smile');
 const sendBtn = document.getElementById('send');
 
-let selectedMood = localStorage.getItem('tc_mood') || 'any';
-let spoilerFree = localStorage.getItem('tc_spoiler_free') !== 'false';
-let soundEnabled = localStorage.getItem('tc_sound') !== 'false';
-let browserId = localStorage.getItem('tc_browser_id') || '';
+function safeGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+  } catch {
+    // Ignore storage errors in strict privacy browsers
+  }
+}
+
+let selectedMood = safeGet('tc_mood') || 'any';
+let spoilerFree = safeGet('tc_spoiler_free') !== 'false';
+let soundEnabled = safeGet('tc_sound') !== 'false';
+let browserId = safeGet('tc_browser_id') || '';
 let recentEmojis = (() => {
   try {
-    const raw = JSON.parse(localStorage.getItem('tc_recent_emoji') || '[]');
+    const raw = JSON.parse(safeGet('tc_recent_emoji') || '[]');
     return Array.isArray(raw) ? raw.slice(0, 16) : [];
   } catch {
     return [];
@@ -471,7 +487,7 @@ updateSoundUi();
 
 soundBtn.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
-  localStorage.setItem('tc_sound', String(soundEnabled));
+  safeSet('tc_sound', String(soundEnabled));
   updateSoundUi();
 });
 
@@ -489,7 +505,7 @@ moodGrid.addEventListener('click', (e) => {
   const btn = e.target.closest('.mood-pill');
   if (!btn) return;
   selectedMood = btn.dataset.mood || 'any';
-  localStorage.setItem('tc_mood', selectedMood);
+  safeSet('tc_mood', selectedMood);
   updateMoodUi();
 });
 
@@ -501,7 +517,7 @@ updateSpoilerUi();
 
 spoilerToggle.addEventListener('click', () => {
   spoilerFree = !spoilerFree;
-  localStorage.setItem('tc_spoiler_free', String(spoilerFree));
+  safeSet('tc_spoiler_free', String(spoilerFree));
   updateSpoilerUi();
 });
 
@@ -635,7 +651,7 @@ function insertEmoji(char) {
     autoResizeInput();
   }
   recentEmojis = [char, ...recentEmojis.filter((x) => x !== char)].slice(0, 16);
-  localStorage.setItem('tc_recent_emoji', JSON.stringify(recentEmojis));
+  safeSet('tc_recent_emoji', JSON.stringify(recentEmojis));
   textInput.focus();
 }
 
@@ -980,7 +996,7 @@ function connectSocket(onOpenJoin = false) {
     switch (msg.type) {
       case 'hello':
         browserId = msg.browserId;
-        localStorage.setItem('tc_browser_id', browserId);
+        safeSet('tc_browser_id', browserId);
         updateOnlineCounts(msg.online);
         youCodeEl.textContent = msg.country === 'FILM' ? 'YOU' : msg.country;
         youLabelEl.textContent = msg.country === 'FILM' ? 'You' : `You (${msg.country})`;
