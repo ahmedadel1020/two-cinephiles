@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="description" content="Anonymous 1-on-1 movie discussion for cinephiles. No accounts, no names. Talk films, play movie trivia, blind-rank classics, or skip anytime." />
+  <title>two cinephiles — talk movies with a stranger</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" data-view="home" data-state="idle">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand">two cinephiles</span>
+      </div>
+      <div class="top-meta">
+        <span class="online-pill" id="online-pill"><span id="online-count">0</span> online</span>
+        <button type="button" class="ghost-btn" id="sound-btn" aria-pressed="true" title="Toggle notification sound">Sound: On</button>
+      </div>
+    </header>
+
+    <!-- HOME VIEW -->
+    <section id="home-view" class="panel home-panel">
+      <div class="hero-wire" aria-hidden="true">
+        <div class="seat-disc you-disc">YOU</div>
+        <div class="beam-line"></div>
+        <div class="seat-disc stranger-disc">?</div>
+      </div>
+
+      <h1>Talk movies with a random cinephile.</h1>
+      <p class="subtitle">
+        Get paired 1-on-1 with another film lover somewhere in the world. Debate hot takes, blind-rank classics, or guess the film. Not feeling it? Skip to the next seat.
+      </p>
+
+      <div class="controls-card">
+        <div class="control-label">Pick a cinema mood</div>
+        <div class="mood-grid" id="mood-grid" role="radiogroup" aria-label="Cinema mood">
+          <button type="button" class="mood-chip active" data-mood="any" aria-checked="true">All Cinema</button>
+          <button type="button" class="mood-chip" data-mood="indie" aria-checked="false">Indie &amp; A24</button>
+          <button type="button" class="mood-chip" data-mood="horror" aria-checked="false">Horror &amp; Thriller</button>
+          <button type="button" class="mood-chip" data-mood="classics" aria-checked="false">Classics &amp; Noir</button>
+          <button type="button" class="mood-chip" data-mood="scifi" aria-checked="false">Sci-Fi &amp; Mind-Benders</button>
+          <button type="button" class="mood-chip" data-mood="new" aria-checked="false">New Releases</button>
+        </div>
+
+        <div class="toggle-row">
+          <label class="switch-label" for="spoiler-toggle">
+            <input type="checkbox" id="spoiler-toggle" checked />
+            <span class="switch-track"></span>
+            <span>Spoiler-free mode</span>
+          </label>
+          <span class="hint-text" id="spoiler-hint">Keep major endings safe</span>
+        </div>
+
+        <button type="button" id="start-btn" class="primary-btn">Start talking</button>
+      </div>
+
+      <footer class="home-footer">
+        No account and no names. Messages aren't saved. 18+ only.
+        <a href="/privacy">Privacy</a>
+      </footer>
+    </section>
+
+    <!-- CHAT VIEW -->
+    <section id="chat-view" class="panel chat-panel" hidden>
+      <div class="wire-bar" id="wire-bar">
+        <div class="seat-meta">
+          <span class="seat-badge you-badge" id="you-badge">You</span>
+          <button type="button" class="games-pill" id="games-toggle" hidden>Games</button>
+        </div>
+
+        <div class="wire-track" aria-hidden="true">
+          <div class="wire-fill" id="wire-fill"></div>
+        </div>
+
+        <div class="seat-meta right">
+          <span class="seat-badge stranger-badge" id="stranger-badge">Waiting…</span>
+          <button type="button" class="report-btn" id="report-btn" hidden>Report</button>
+        </div>
+      </div>
+
+      <div class="games-drawer" id="games-drawer" hidden>
+        <button type="button" class="game-choice" data-game="hottake">Hot Takes</button>
+        <button type="button" class="game-choice" data-game="trivia">Movie Trivia</button>
+        <button type="button" class="game-choice" data-game="rank">Blind Ranking</button>
+        <button type="button" class="game-choice" data-game="guess">Guess the Film</button>
+      </div>
+
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="status-banner" id="status-banner"></div>
+        <div class="icebreaker-card" id="icebreaker-card" hidden>
+          <div class="card-eyebrow">
+            <span>Shared cinema prompt</span>
+            <button type="button" class="link-btn" id="ask-another-btn">Ask another</button>
+          </div>
+          <p class="icebreaker-text" id="icebreaker-text"></p>
+        </div>
+        <div id="game-slot"></div>
+        <div class="messages-list" id="messages-list" aria-live="polite"></div>
+      </div>
+
+      <form class="composer" id="composer">
+        <button type="button" class="skip-btn" id="skip-btn">Skip</button>
+        <textarea
+          id="msg-input"
+          rows="1"
+          maxlength="1000"
+          placeholder="Finding a cinephile..."
+          disabled
+        ></textarea>
+        <button type="submit" class="send-btn" id="send-btn" disabled>Send</button>
+      </form>
+    </section>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { createAppServer } from '../src/server/app.js';
+import type { ServerMessage } from '../src/shared/types.js';
+
+interface TestClient {
+  ws: WebSocket;
+  messages: ServerMessage[];
+  waitFor: (predicate: (m: ServerMessage) => boolean, timeoutMs?: number) => Promise<ServerMessage>;
+  send: (payload: unknown) => void;
+  close: () => Promise<void>;
+}
+
+async function connectClient(wsUrl: string, browserId: string): Promise<TestClient> {
+  const ws = new WebSocket(`${wsUrl}?id=${encodeURIComponent(browserId)}`);
+  const messages: ServerMessage[] = [];
+  const waiters: Array<{ pred: (m: ServerMessage) => boolean; resolve: (m: ServerMessage) => void }> = [];
+
+  ws.on('message', (data) => {
+    const parsed = JSON.parse(data.toString('utf8')) as ServerMessage;
+    messages.push(parsed);
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      if (waiters[i].pred(parsed)) {
+        const w = waiters.splice(i, 1)[0];
+        w.resolve(parsed);
+      }
+    }
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    ws.once('open', () => resolve());
+    ws.once('error', reject);
+  });
+
+  const waitFor = (pred: (m: ServerMessage) => boolean, timeoutMs = 3000) => {
+    const existing = messages.find(pred);
+    if (existing) return Promise.resolve(existing);
+    return new Promise<ServerMessage>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timed out waiting for WS message')), timeoutMs);
+      waiters.push({
+        pred,
+        resolve: (m) => {
+          clearTimeout(timer);
+          resolve(m);
+        },
+      });
+    });
+  };
+
+  await waitFor((m) => m.type === 'hello');
+
+  return {
+    ws,
+    messages,
+    waitFor,
+    send: (payload) => ws.send(JSON.stringify(payload)),
+    close: async () => {
+      if (ws.readyState === WebSocket.CLOSED) return;
+      await new Promise<void>((resolve) => {
+        ws.once('close', () => resolve());
+        ws.close();
+      });
+    },
+  };
+}
+
+describe('two cinephiles WebSocket server', () => {
+  let activeApp: Awaited<ReturnType<typeof createAppServer>> | null = null;
+
+  afterEach(async () => {
+    if (activeApp) {
+      await activeApp.close();
+      activeApp = null;
+    }
+  });
+
+  it('pairs two users, relays chat, plays a game, and supports reconnect recovery', async () => {
+    activeApp = await createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      reconnectGraceMs: 2000,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port, url } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'user-aaaa-1111');
+    const c2 = await connectClient(wsUrl, 'user-bbbb-2222');
+
+    c1.send({ type: 'join', mood: 'indie', spoilerFree: true });
+    await c1.waitFor((m) => m.type === 'waiting');
+
+    c2.send({ type: 'join', mood: 'indie', spoilerFree: true });
+    const m1 = await c1.waitFor((m) => m.type === 'matched');
+    const m2 = await c2.waitFor((m) => m.type === 'matched');
+    expect(m1.type).toBe('matched');
+    expect(m2.type).toBe('matched');
+
+    // Relay chat
+    c1.send({ type: 'chat', text: 'Have you seen Past Lives?' });
+    const chatOn2 = await c2.waitFor(
+      (m) => m.type === 'chat' && m.line.text === 'Have you seen Past Lives?',
+    );
+    expect(chatOn2.type === 'chat' && chatOn2.line.sender).toBe('stranger');
+
+    // Simulate c1 page refresh during reconnect grace period
+    await c1.close();
+    const c1Reconnected = await connectClient(wsUrl, 'user-aaaa-1111');
+    const resumed = await c1Reconnected.waitFor((m) => m.type === 'matched' && m.resumed === true);
+    expect(resumed.type).toBe('matched');
+    if (resumed.type === 'matched') {
+      expect(resumed.recentMessages?.some((l) => l.text === 'Have you seen Past Lives?')).toBe(true);
+    }
+
+    // Check /health endpoint
+    const healthRes = await fetch(`${url}/health`);
+    expect(healthRes.status).toBe(200);
+    const health = (await healthRes.json()) as { status: string; activeRooms: number };
+    expect(health.status).toBe('ok');
+    expect(health.activeRooms).toBe(1);
+
+    await c1Reconnected.close();
+    await c2.close();
+  });
+
+  it('widens mood filter when user clicks Anyone is fine', async () => {
+    activeApp = await createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'user-widen-1111');
+    const c2 = await connectClient(wsUrl, 'user-widen-2222');
+
+    c1.send({ type: 'join', mood: 'horror', spoilerFree: true });
+    c2.send({ type: 'join', mood: 'any', spoilerFree: true });
+    await c1.waitFor((m) => m.type === 'waiting');
+    await c2.waitFor((m) => m.type === 'waiting');
+
+    c1.send({ type: 'widen' });
+    const matched1 = await c1.waitFor((m) => m.type === 'matched');
+    const matched2 = await c2.waitFor((m) => m.type === 'matched');
+    expect(matched1.type).toBe('matched');
+    expect(matched2.type).toBe('matched');
+
+    await c1.close();
+    await c2.close();
+  });
+
+  it('enforces per-IP connection limits cleanly without crashing', async () => {
+    activeApp = await createAppServer({
+      port: 0,
+      maxConnsPerIp: 2,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'user-cap-1111');
+    const c2 = await connectClient(wsUrl, 'user-cap-2222');
+
+    await expect(connectClient(wsUrl, 'user-cap-3333')).rejects.toThrow();
+
+    await c1.close();
+    await c2.close();
+  });
+
+  it('bans an offender after reaching the report threshold', async () => {
+    activeApp = await createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const offenderId = 'offender-9999';
+    for (let i = 1; i <= 4; i++) {
+      const offender = await connectClient(wsUrl, offenderId);
+      const reporter = await connectClient(wsUrl, `reporter-000${i}`);
+
+      offender.send({ type: 'join', mood: 'any', spoilerFree: true });
+      reporter.send({ type: 'join', mood: 'any', spoilerFree: true });
+
+      await reporter.waitFor((m) => m.type === 'matched');
+      reporter.send({ type: 'report' });
+
+      if (i === 4) {
+        const bannedMsg = await offender.waitFor((m) => m.type === 'banned');
+        expect(bannedMsg.type).toBe('banned');
+      }
+
+      await reporter.close();
+      await offender.close();
+    }
+
+    // Offender cannot reconnect after ban
+    const blockedWs = new WebSocket(`${wsUrl}?id=${offenderId}`);
+    const firstMsg = await new Promise<ServerMessage>((resolve) => {
+      blockedWs.on('message', (d) => resolve(JSON.parse(d.toString('utf8')) as ServerMessage));
+    });
+    expect(firstMsg.type).toBe('banned');
+    blockedWs.close();
+  });
+});
