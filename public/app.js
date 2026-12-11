@@ -138,6 +138,7 @@ const themFlagEl = document.getElementById('them-flag');
 const themCodeEl = document.getElementById('them-code');
 const fromLabelEl = document.getElementById('from-label');
 const playOpenBtn = document.getElementById('play-open');
+const playOpenLabelEl = document.getElementById('play-open-label');
 const reportBtn = document.getElementById('report-btn');
 
 const globeCanvas = document.getElementById('globe-canvas');
@@ -556,7 +557,16 @@ function autoResizeInput() {
 textInput.addEventListener('input', autoResizeInput);
 
 let activeReply = null;
+let roomScores = { you: 0, stranger: 0 };
 const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '🍿', '💀', '👏'];
+
+function updateScoreUi(scores) {
+  if (scores && typeof scores.you === 'number' && typeof scores.stranger === 'number') {
+    roomScores = { you: scores.you, stranger: scores.stranger };
+  }
+  const total = roomScores.you + roomScores.stranger;
+  playOpenLabelEl.textContent = total > 0 ? `Games · ${roomScores.you}–${roomScores.stranger}` : 'Games';
+}
 
 function setActiveReply(line) {
   if (!line || textInput.disabled) {
@@ -922,6 +932,13 @@ function renderGame(game) {
   footBtns.append(newBtn, hideBtn);
   eyebrow.append(titleSpan, footBtns);
   card.appendChild(eyebrow);
+
+  if (game.kind === 'trivia' || game.kind === 'guess' || game.kind === 'rps') {
+    const scorePill = document.createElement('div');
+    scorePill.className = 'score-pill';
+    scorePill.textContent = `Score · You ${roomScores.you} – ${roomScores.stranger} Them`;
+    card.appendChild(scorePill);
+  }
 
   if (game.kind === 'hottake') {
     const p = document.createElement('p');
@@ -1291,6 +1308,7 @@ function connectSocket(onOpenJoin = false) {
       case 'waiting':
         showView('chat', 'wait');
         logEl.replaceChildren();
+        updateScoreUi({ you: 0, stranger: 0 });
         playStrip.hidden = true;
         playOpenBtn.hidden = true;
         reportBtn.hidden = true;
@@ -1307,6 +1325,7 @@ function connectSocket(onOpenJoin = false) {
       case 'matched':
         showView('chat', 'chat');
         logEl.replaceChildren();
+        updateScoreUi(msg.scores || { you: 0, stranger: 0 });
         playStrip.hidden = true;
         playOpenBtn.setAttribute('aria-expanded', 'false');
         playOpenBtn.hidden = false;
@@ -1350,6 +1369,7 @@ function connectSocket(onOpenJoin = false) {
         break;
 
       case 'game_state':
+        if (msg.scores) updateScoreUi(msg.scores);
         renderGame(msg.game);
         break;
 

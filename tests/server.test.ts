@@ -394,4 +394,65 @@ describe('two cinephiles WebSocket server', () => {
     await c1.close();
     await c2.close();
   });
+
+  it('tracks competitive scores across Rock Paper Scissors and Guess the Film and preserves on reconnect', async () => {
+    activeApp = createAppServer({
+      port: 0,
+      maxConnsPerIp: 20,
+      reconnectGraceMs: 2000,
+      onlineBroadcastIntervalMs: 0,
+      heartbeatIntervalMs: 0,
+    });
+    const { port } = await activeApp.start();
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const c1 = await connectClient(wsUrl, 'score-user-1111');
+    const c2 = await connectClient(wsUrl, 'score-user-2222');
+
+    c1.send({ type: 'join', mood: 'any', spoilerFree: true });
+    c2.send({ type: 'join', mood: 'any', spoilerFree: true });
+    await c1.waitFor((m) => m.type === 'matched');
+    await c2.waitFor((m) => m.type === 'matched');
+
+    // Play RPS: c1 picks rock, c2 picks scissors -> c1 wins 1-0
+    c1.send({ type: 'game_start', kind: 'rps' });
+    await c1.waitFor((m) => m.type === 'game_state' && m.game.kind === 'rps');
+    await c2.waitFor((m) => m.type === 'game_state' && m.game.kind === 'rps');
+
+    c1.send({ type: 'game_action', action: { type: 'rps_pick', choice: 'rock' } });
+    c2.send({ type: 'game_action', action: { type: 'rps_pick', choice: 'scissors' } });
+
+    const rpsDone1 = await c1.waitFor(
+      (m) => m.type === 'game_state' && m.game.kind === 'rps' && m.game.revealed,
+    );
+    const rpsDone2 = await c2.waitFor(
+      (m) => m.type === 'game_state' && m.game.kind === 'rps' && m.game.revealed,
+    );
+    if (rpsDone1.type === 'game_state' && rpsDone2.type === 'game_state') {
+      expect(rpsDone1.scores).toEqual({ you: 1, stranger: 0 });
+      expect(rpsDone2.scores).toEqual({ you: 0, stranger: 1 });
+    }
+
+    // Play Guess the Film: reveal answer gives 0 points -> score stays 1-0
+    c2.send({ type: 'game_start', kind: 'guess' });
+    await c2.waitFor((m) => m.type === 'game_state' && m.game.kind === 'guess');
+    c2.send({ type: 'game_action', action: { type: 'guess_reveal' } });
+    const guessRevealed = await c2.waitFor(
+      (m) => m.type === 'game_state' && m.game.kind === 'guess' && m.game.answer !== null,
+    );
+    if (guessRevealed.type === 'game_state') {
+      expect(guessRevealed.scores).toEqual({ you: 0, stranger: 1 });
+    }
+
+    // Reconnect c1 preserves 1-0 score
+    await c1.close();
+    const c1Back = await connectClient(wsUrl, 'score-user-1111');
+    const resumed = await c1Back.waitFor((m) => m.type === 'matched' && m.resumed === true);
+    if (resumed.type === 'matched') {
+      expect(resumed.scores).toEqual({ you: 1, stranger: 0 });
+    }
+
+    await c1Back.close();
+    await c2.close();
+  });
 });

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Redis } from 'ioredis';
-import type { GameActionPayload, GameKind, MessageReaction, MoodId, PublicGameView } from '../shared/types.js';
+import type { GameActionPayload, GameKind, GameScore, MessageReaction, MoodId, PublicGameView } from '../shared/types.js';
 
 export interface StoredRoomData {
   id: string;
@@ -15,6 +15,7 @@ export interface StoredRoomData {
   icebreaker: string;
   hostInst: string;
   gameJson: string | null;
+  scoresJson?: string | null;
 }
 
 export interface StoredLineData {
@@ -72,6 +73,7 @@ export type ClusterEvent =
       targetBrowserId: string;
       roomId: string;
       game: PublicGameView;
+      scores: GameScore;
     }
   | {
       type: 'game_start_forward';
@@ -122,7 +124,10 @@ export interface ClusterAdapter {
   removeFromQueue(browserId: string, queueKey: string): Promise<void>;
   getUserRoomId(browserId: string): Promise<string | null>;
   getRoom(roomId: string): Promise<StoredRoomData | null>;
-  updateRoomField(roomId: string, fields: Partial<Record<'inst0' | 'inst1' | 'icebreaker' | 'gameJson' | 'hostInst', string>>): Promise<void>;
+  updateRoomField(
+    roomId: string,
+    fields: Partial<Record<'inst0' | 'inst1' | 'icebreaker' | 'gameJson' | 'scoresJson' | 'hostInst', string>>,
+  ): Promise<void>;
   appendRoomMessage(roomId: string, line: StoredLineData): Promise<void>;
   setRoomMessages(roomId: string, lines: StoredLineData[]): Promise<void>;
   getRoomMessages(roomId: string): Promise<StoredLineData[]>;
@@ -316,12 +321,13 @@ export class RedisClusterAdapter implements ClusterAdapter {
       icebreaker: raw.icebreaker,
       hostInst: raw.hostInst,
       gameJson: raw.gameJson ?? null,
+      scoresJson: raw.scoresJson ?? null,
     };
   }
 
   async updateRoomField(
     roomId: string,
-    fields: Partial<Record<'inst0' | 'inst1' | 'icebreaker' | 'gameJson' | 'hostInst', string>>,
+    fields: Partial<Record<'inst0' | 'inst1' | 'icebreaker' | 'gameJson' | 'scoresJson' | 'hostInst', string>>,
   ): Promise<void> {
     const entries: string[] = [];
     for (const [k, v] of Object.entries(fields)) {
@@ -429,6 +435,7 @@ export class InMemoryClusterHub {
             icebreaker: params.icebreaker,
             hostInst: cand.instanceId,
             gameJson: null,
+            scoresJson: null,
           };
           this.rooms.set(params.roomId, room);
           this.userRooms.set(candId, params.roomId);

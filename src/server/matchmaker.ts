@@ -14,6 +14,7 @@ import { ICEBREAKERS, MOOD_LABELS, pickRandom } from './filmData.js';
 import {
   applyGameAction,
   createGameState,
+  settleCompetitiveScore,
   toPublicGameView,
   type PlayerSlot,
   type RoomGameState,
@@ -47,6 +48,7 @@ interface Room {
   hostInst: string;
   messages: StoredLineData[];
   game: RoomGameState | null;
+  scores: [number, number];
   reportedBy: Set<string>;
   disconnectTimers: [NodeJS.Timeout | null, NodeJS.Timeout | null];
   createdAt: number;
@@ -269,6 +271,7 @@ export class Matchmaker {
       resumed: true,
       recentMessages: room.messages.map((m) => this.toChatLine(m, browserId)),
       activeGame: room.game ? toPublicGameView(room.game, slot) : null,
+      scores: { you: room.scores[slot], stranger: room.scores[other] },
     });
     return true;
   }
@@ -692,7 +695,7 @@ export class Matchmaker {
       case 'deliver_game_state': {
         const target = this.sessionByBrowserId.get(ev.targetBrowserId);
         if (!target) return;
-        this.send(target, { type: 'game_state', game: ev.game });
+        this.send(target, { type: 'game_state', game: ev.game, scores: ev.scores });
         return;
       }
 
@@ -763,8 +766,16 @@ export class Matchmaker {
     const changed = applyGameAction(room.game, slot, action);
     if (!changed) return;
 
+    const delta = settleCompetitiveScore(room.game);
+    if (delta) {
+      room.scores[0] += delta[0];
+      room.scores[1] += delta[1];
+    }
+
     if (this.cluster) {
-      await this.cluster.updateRoomField(room.id, { gameJson: JSON.stringify(room.game) });
+      const fields: Record<string, string> = { gameJson: JSON.stringify(room.game) };
+      if (delta) fields.scoresJson = JSON.stringify(room.scores);
+      await this.cluster.updateRoomField(room.id, fields);
     }
     await this.broadcastGameState(room);
   }
@@ -878,6 +889,7 @@ export class Matchmaker {
         hostInst: res.partnerInst,
         messages: [],
         game: null,
+        scores: [0, 0],
         reportedBy: new Set(),
         disconnectTimers: [null, null],
         createdAt: Date.now(),
@@ -986,6 +998,7 @@ export class Matchmaker {
       hostInst: 'local',
       messages: [],
       game: null,
+      scores: [0, 0],
       reportedBy: new Set(),
       disconnectTimers: [null, null],
       createdAt: Date.now(),
@@ -1128,6 +1141,22 @@ export class Matchmaker {
         game = null;
       }
     }
+    let scores: [number, number] = [0, 0];
+    if (stored.scoresJson) {
+      try {
+        const parsed = JSON.parse(stored.scoresJson) as unknown;
+        if (
+          Array.isArray(parsed) &&
+          parsed.length === 2 &&
+          typeof parsed[0] === 'number' &&
+          typeof parsed[1] === 'number'
+        ) {
+          scores = [parsed[0], parsed[1]];
+        }
+      } catch {
+        scores = [0, 0];
+      }
+    }
     return {
       id: stored.id,
       players: [stored.p0, stored.p1],
@@ -1139,6 +1168,7 @@ export class Matchmaker {
       hostInst: stored.hostInst,
       messages: [],
       game,
+      scores,
       reportedBy: new Set(),
       disconnectTimers: [null, null],
       createdAt: Date.now(),
@@ -1229,17 +1259,20 @@ export class Matchmaker {
   private async broadcastGameState(room: Room): Promise<void> {
     if (!room.game) return;
     for (const slot of [0, 1] as const) {
+      const other: PlayerSlot = slot === 0 ? 1 : 0;
       const playerId = room.players[slot];
       const view = toPublicGameView(room.game, slot);
+      const scores = { you: room.scores[slot], stranger: room.scores[other] };
       const local = this.sessionByBrowserId.get(playerId);
       if (local) {
-        this.send(local, { type: 'game_state', game: view });
+        this.send(local, { type: 'game_state', game: view, scores });
       } else if (this.cluster && room.insts[slot] !== this.cluster.instanceId) {
         await this.cluster.publish(room.insts[slot], {
           type: 'deliver_game_state',
           targetBrowserId: playerId,
           roomId: room.id,
           game: view,
+          scores,
         });
       }
     }

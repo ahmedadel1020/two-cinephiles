@@ -86,6 +86,11 @@ export type PublicGameView =
       revealed: boolean;
     };
 
+export interface GameScore {
+  you: number;
+  stranger: number;
+}
+
 export type ClientMessage =
   | { type: 'join'; mood?: MoodId; spoilerFree?: boolean }
   | { type: 'widen' }
@@ -112,11 +117,12 @@ export type ServerMessage =
       resumed?: boolean;
       recentMessages?: ChatLine[];
       activeGame?: PublicGameView | null;
+      scores?: GameScore;
     }
   | { type: 'chat'; line: ChatLine }
   | { type: 'reaction'; messageId: string; reactions: MessageReaction[] }
   | { type: 'icebreaker'; text: string }
-  | { type: 'game_state'; game: PublicGameView }
+  | { type: 'game_state'; game: PublicGameView; scores?: GameScore }
   | { type: 'partner_left'; reason: 'skipped' | 'disconnected' | 'reported' }
   | { type: 'banned'; until: number; reason: string }
   | { type: 'error'; code: string; message: string }

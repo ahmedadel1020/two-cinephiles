@@ -19,6 +19,7 @@ export type RoomGameState =
       correctIndex: 0 | 1 | 2 | 3;
       fact: string;
       picks: [number | null, number | null];
+      scored?: boolean;
     }
   | {
       kind: 'rank';
@@ -38,11 +39,13 @@ export type RoomGameState =
       attempts: number;
       solvedBy: PlayerSlot | 'revealed' | null;
       lastWrongGuess: string | null;
+      scored?: boolean;
     }
   | {
       kind: 'rps';
       id: string;
       picks: [null | 'rock' | 'paper' | 'scissors', null | 'rock' | 'paper' | 'scissors'];
+      scored?: boolean;
     };
 
 export function createGameState(kind: GameKind): RoomGameState {
@@ -193,7 +196,7 @@ export function applyGameAction(
   return false;
 }
 
-function rpsOutcome(
+export function rpsOutcome(
   mine: 'rock' | 'paper' | 'scissors',
   theirs: 'rock' | 'paper' | 'scissors',
 ): 'win' | 'lose' | 'tie' {
@@ -206,6 +209,33 @@ function rpsOutcome(
     return 'win';
   }
   return 'lose';
+}
+
+export function settleCompetitiveScore(state: RoomGameState): [number, number] | null {
+  if (state.kind === 'trivia') {
+    if (state.scored || state.picks[0] === null || state.picks[1] === null) return null;
+    state.scored = true;
+    return [
+      state.picks[0] === state.correctIndex ? 1 : 0,
+      state.picks[1] === state.correctIndex ? 1 : 0,
+    ];
+  }
+  if (state.kind === 'guess') {
+    if (state.scored || state.solvedBy === null) return null;
+    state.scored = true;
+    if (state.solvedBy === 0) return [1, 0];
+    if (state.solvedBy === 1) return [0, 1];
+    return [0, 0];
+  }
+  if (state.kind === 'rps') {
+    if (state.scored || state.picks[0] === null || state.picks[1] === null) return null;
+    state.scored = true;
+    const res = rpsOutcome(state.picks[0], state.picks[1]);
+    if (res === 'win') return [1, 0];
+    if (res === 'lose') return [0, 1];
+    return [0, 0];
+  }
+  return null;
 }
 
 export function toPublicGameView(state: RoomGameState, viewerSlot: PlayerSlot): PublicGameView {

@@ -800,6 +800,20 @@ header {
   margin-bottom: 8px;
 }
 
+.score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font: 700 12px/1.2 var(--face);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .game-actions {
   display: flex;
   flex-wrap: wrap;
